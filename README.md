@@ -20,12 +20,13 @@ for 10 minutes.
 Any static file server works:
 
 ```sh
-cd public && python3 -m http.server 3000
-# or: npx serve public
+python3 -m http.server 3000
+# or: npm start
 ```
 
-Open <http://localhost:3000>. To deploy: drop `public/` on GitHub Pages,
-Cloudflare Pages, Netlify, S3, nginx — anything.
+Open <http://localhost:3000>. To deploy: drop the files on GitHub Pages,
+Cloudflare Pages, Netlify, S3, nginx — anything. This repo is set up for
+GitHub Pages (root of `main`): <https://angelpopov.github.io/clock/>.
 
 ## Geolocation
 
@@ -49,7 +50,7 @@ queried at most once per 10 minutes per device — far under the free tier's
 
 ## Configuration
 
-Edit the `CONFIG` object at the top of `public/app.js`:
+Edit the `CONFIG` object at the top of `app.js`:
 
 | Field        | Default                    | Description                          |
 | ------------ | -------------------------- | ------------------------------------ |

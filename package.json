@@ -4,6 +4,6 @@
   "private": true,
   "description": "Static analog clock with browser-geolocation weather dial (Open-Meteo)",
   "scripts": {
-    "start": "python3 -m http.server 3000 --directory public"
+    "start": "python3 -m http.server 3000"
   }
 }
