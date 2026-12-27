@@ -112,7 +112,10 @@ in the browser:
 
 1. The stream of a `cors: true` station plays through `#radio-scope`
    (`crossorigin="anonymous"`), which is tapped by Web Audio
-   (`MediaElementSource → ScriptProcessor → destination`) into a 10 s ring buffer.
+   (`MediaElementSource → ScriptProcessor → Analyser → destination`). A
+   `ScriptProcessorNode` doesn't forward audio on its own, so its callback
+   copies input→output every quantum (keeping the stream audible) while
+   tapping the PCM into a 10 s ring buffer.
 2. Every 2.5 s the last ~3.8 s are classified; the speech-family vs
    music-family class scores are compared with hysteresis
    (speech share ≥ 0.6 → 🗣, ≤ 0.4 → 🎵, in between keep the previous verdict).
@@ -121,6 +124,11 @@ in the browser:
 
 The library (~23 MB wasm) and model (~4 MB) load lazily from CDN on the first
 CORS-station play and are browser-cached afterwards.
+
+While a stream is **connecting or stalled** the active button shows `· …`
+(the element's `playing` / `waiting` events drive it) — useful because some
+streams are slow to start: Зорана's takes ~5–10 s before any audio arrives,
+and the dots reappear if playback stalls mid-stream.
 
 **Why the `cors` flag:** a cross-origin media element without
 `Access-Control-Allow-Origin` headers is *tainted* — routed through Web Audio

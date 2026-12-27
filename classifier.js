@@ -4,8 +4,10 @@
  * Speech/music detection for the radio stations — YAMNet via MediaPipe Tasks.
  *
  * The <audio> element of a CORS-clean station is routed through Web Audio
- * (MediaElementSource → ScriptProcessor tap → destination, so it stays
- * audible). The tap copies PCM into a ring buffer; every few seconds the
+ * (MediaElementSource → ScriptProcessor tap → Analyser → destination).
+ * A ScriptProcessor does NOT forward audio by itself, so its callback
+ * copies input→output every quantum (that keeps the stream audible); the
+ * same callback taps the PCM into a ring buffer. Every few seconds the
  * last ~4 s are classified with YAMNet (521 AudioSet classes) and the
  * speech-family vs music-family scores are compared with hysteresis, so
  * the badge doesn't flicker:
@@ -62,9 +64,12 @@ window.RadioAnalyzer = (() => {
 
   let ctx = null;
   let tap = null;
+  let analyser = null; // post-tap: measures what actually reaches the output
+  let scopeBuf = null;
   let chunks = []; // captured PCM slices (Float32Array, 4096 each)
   let captured = 0; // samples currently buffered
-  let lastRms = 0;
+  let lastRms = 0; // input rms
+  let outRms = 0; // rms after the tap (what the speakers get)
 
   let classifier = null;
   let modelPromise = null;
@@ -86,15 +91,29 @@ window.RadioAnalyzer = (() => {
     ctx = new AudioContext();
     const source = ctx.createMediaElementSource(mediaEl);
     tap = ctx.createScriptProcessor(4096, 1, 1);
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    scopeBuf = new Float32Array(analyser.fftSize);
     source.connect(tap);
-    tap.connect(ctx.destination); // pass-through: keeps the stream audible
+    tap.connect(analyser);
+    analyser.connect(ctx.destination); // pass-through: keeps the stream audible
     tap.onaudioprocess = (e) => {
-      const data = e.inputBuffer.getChannelData(0);
-      chunks.push(new Float32Array(data));
-      captured += data.length;
+      const input = e.inputBuffer.getChannelData(0);
+      const output = e.outputBuffer.getChannelData(0);
+      // ScriptProcessorNode forwards nothing on its own — copy input→output
+      // (and measure both sides) in the same pass.
       let sum = 0;
-      for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
-      lastRms = Math.sqrt(sum / data.length);
+      for (let i = 0; i < input.length; i++) {
+        output[i] = input[i];
+        sum += input[i] * input[i];
+      }
+      lastRms = Math.sqrt(sum / input.length);
+      analyser.getFloatTimeDomainData(scopeBuf);
+      let osum = 0;
+      for (let i = 0; i < scopeBuf.length; i++) osum += scopeBuf[i] * scopeBuf[i];
+      outRms = Math.sqrt(osum / scopeBuf.length);
+      chunks.push(new Float32Array(input));
+      captured += input.length;
       const maxChunks = Math.ceil((RING_S * ctx.sampleRate) / 4096) + 2;
       while (chunks.length > maxChunks) {
         captured -= chunks.shift().length;
@@ -215,6 +234,7 @@ window.RadioAnalyzer = (() => {
         sampleRate: ctx ? ctx.sampleRate : 0,
         captured,
         rms: Number(lastRms.toFixed(4)),
+        outRms: Number(outRms.toFixed(4)),
         modelState,
         classifyCalls,
         share: lastShare === null ? null : Number(lastShare.toFixed(3)),

@@ -45,7 +45,8 @@ const CONFIG = {
     {
       label: "Зорана",
       url: "https://radio.jump.bg/proxy/radio12/stream",
-      cors: false, // no ACAO headers on the stream — plays, no badge
+      cors: false, // no ACAO headers on the stream — plays, no badge;
+      // note: the stream takes ~5–10 s to deliver audio after clicking
     },
     {
       label: "Дарик",
@@ -271,6 +272,8 @@ async function initWeather() {
  * the YAMNet speech/music detector (classifier.js); its badge appears next
  * to the ▶ — "· …" while the model loads, then 🗣 or 🎵. Stations with
  * `cors: false` play through the plain #radio-audio element, no badge.
+ * While a stream is connecting or stalled (Зорана can take 5–10 s before
+ * its audio starts) the active button also shows "· …".
  */
 function initRadio() {
   const plain = $("radio-audio");
@@ -280,6 +283,8 @@ function initRadio() {
 
   let current = -1;
   let kind = null; // badge: null = pending, "" = model failed, else "🗣"/"🎵"
+  let buffering = false; // stream connecting or stalled (Зорана can take
+  // 5–10 s before its audio actually starts)
 
   const buttons = CONFIG.stations.map((st, i) => {
     const b = document.createElement("button");
@@ -294,6 +299,7 @@ function initRadio() {
   function labelText(i) {
     const st = CONFIG.stations[i];
     if (i !== current) return st.label;
+    if (buffering) return `▶ ${st.label} · …`; // connecting / stalled
     let text = `▶ ${st.label}`;
     if (st.cors) text += kind === null ? " · …" : kind ? ` · ${kind}` : "";
     return text;
@@ -316,6 +322,7 @@ function initRadio() {
   function stop() {
     current = -1;
     kind = null;
+    buffering = false;
     window.RadioAnalyzer?.stop();
     halt(plain);
     halt(scope);
@@ -329,6 +336,7 @@ function initRadio() {
     }
     current = i;
     kind = null;
+    buffering = true;
     render();
     const st = CONFIG.stations[i];
     if (st.cors && window.RadioAnalyzer) {
@@ -351,9 +359,29 @@ function initRadio() {
     }
   }
 
+  /** The element the current station is (or should be) playing through. */
+  const activeEl = () =>
+    current !== -1 && CONFIG.stations[current].cors && window.RadioAnalyzer
+      ? scope
+      : plain;
+
   for (const el of [plain, scope]) {
     el.addEventListener("error", () => {
       if (current !== -1) stop();
+    });
+    // "playing" once (and after every stall) clears the buffering dots;
+    // "waiting" (re)shows them if the stream stalls mid-playback
+    el.addEventListener("playing", () => {
+      if (current !== -1 && el === activeEl()) {
+        buffering = false;
+        render();
+      }
+    });
+    el.addEventListener("waiting", () => {
+      if (current !== -1 && el === activeEl()) {
+        buffering = true;
+        render();
+      }
     });
   }
 
