@@ -213,11 +213,6 @@ main {
     width: min(100vw, 70dvh);
   }
 
-  .station-panel {
-    flex-direction: row;
-    gap: 8vw;
-  }
-
   .station {
     font-size: clamp(14px, 4vw, 20px);
   }
