@@ -13,7 +13,8 @@
  *
  * Data comes straight from Open-Meteo (free, no key). The browser asks the
  * Geolocation API for its position and caches the response in localStorage
- * for CACHE_TTL_MS, so repeat loads are instant and rate limits are safe.
+ * for CONFIG.cacheTtlMs, so repeat loads are instant and rate limits are
+ * safe; an open tab refreshes on the same cadence, so the face stays live.
  *
  * Geolocation needs a secure context: https, http://localhost, or a LAN
  * address trusted by the browser (Chrome auto-trusts .local; on Android,
@@ -28,7 +29,8 @@ const CONFIG = {
   lon: 23.3219,
   // "celsius" | "fahrenheit"
   tempUnit: "celsius",
-  // Refetch Open-Meteo at most every 10 minutes
+  // Refetch Open-Meteo at most every 10 minutes; an open tab also refreshes
+  // on this cadence (see initWeather)
   cacheTtlMs: 10 * 60 * 1000,
 
   // Internet radio stations streamed from the browser. Edit freely — add,
@@ -232,17 +234,21 @@ async function fetchWeather(lat, lon) {
   return transformResponse(await res.json(), lat, lon);
 }
 
-/** Cached fetch — localStorage TTL per location, skip while fresh. */
-async function loadWeather(lat, lon) {
+/** Cached fetch — localStorage TTL per location, skip while fresh.
+ *  `force` skips the cache read; the live refresh timer uses it so every
+ *  tick is a real request. */
+async function loadWeather(lat, lon, force = false) {
   const key = cacheKey(lat, lon);
-  try {
-    const cached = JSON.parse(localStorage.getItem(key) || "null");
-    if (cached && Date.now() - cached.cachedAt < CONFIG.cacheTtlMs) {
-      applyWeather(cached.data);
-      return;
+  if (!force) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(key) || "null");
+      if (cached && Date.now() - cached.cachedAt < CONFIG.cacheTtlMs) {
+        applyWeather(cached.data);
+        return;
+      }
+    } catch {
+      /* private mode / corrupted entry — fall through to a fresh fetch */
     }
-  } catch {
-    /* private mode / corrupted entry — fall through to a fresh fetch */
   }
 
   const data = await fetchWeather(lat, lon);
@@ -288,6 +294,14 @@ async function initWeather() {
   } catch (err) {
     console.warn("weather fetch failed:", err.message);
   }
+  // Live-ish: re-fetch on the cache TTL cadence, bypassing the cache so an
+  // open tab picks up new model runs. Background tabs throttle timers, which
+  // only delays the tick — the next one lands on schedule anyway.
+  setInterval(() => {
+    loadWeather(loc.lat, loc.lon, true).catch((err) => {
+      console.warn("weather refresh failed:", err.message);
+    });
+  }, CONFIG.cacheTtlMs);
 }
 
 // ---------- radio ----------

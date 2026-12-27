@@ -15,7 +15,8 @@ node --check app.js && node --check classifier.js
 
 - `app.js` — everything UI: `CONFIG` (lat/lon fallback, temp unit, station
   list with per-station `label`/`url`/`cors`), Open-Meteo fetch + localStorage
-  cache (`clock-weather:<lat>,<lon>`, 10-min TTL), clock rendering, radio
+  cache (`clock-weather:<lat>,<lon>`, 10-min TTL) plus a same-cadence
+  refresh timer so an open tab stays live, clock rendering, radio
   station/mode state machine (selected + off/on/news), hourly news scheduler,
   badge text on station buttons.
 - `classifier.js` — `window.RadioAnalyzer`: YAMNet speech/music detection via

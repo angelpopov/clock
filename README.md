@@ -64,7 +64,7 @@ Edit the `CONFIG` object at the top of `app.js`:
 | ------------ | -------------------------- | ------------------------------------ |
 | `lat`/`lon`  | `42.6977` / `23.3219`      | Fallback location (Sofia)            |
 | `tempUnit`   | `"celsius"`                | `"celsius"` or `"fahrenheit"`        |
-| `cacheTtlMs` | `600000` (10 min)          | How long cached weather is reused    |
+| `cacheTtlMs` | `600000` (10 min)          | How long cached weather is reused — and the refresh cadence of an open tab |
 | `stations`   | 7 stations, see `app.js`  | Editable internet-radio list (`label`, stream `url`, `cors` flag — see below) |
 
 ## Weather data
@@ -99,6 +99,9 @@ timezone=auto
 - The clock shows the **browser's** local time; forecast hour labels are in the
   weather location's timezone (Open-Meteo `timezone=auto`), and night/day is
   computed from the location's real sunrise/sunset.
+- An open tab re-fetches Open-Meteo every `cacheTtlMs`, bypassing the cache,
+  so the face picks up new model runs while it's on screen. Background tabs
+  throttle timers — the tick is only delayed, never lost.
 - Dial entries are built from Open-Meteo's local hourly timeline starting at
   the top of the current hour — no client-timezone math involved.
 - SVG paint order puts the weather dial above the hands.
