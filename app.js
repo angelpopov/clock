@@ -7,7 +7,7 @@
  *   - current temperature above the center
  *   - weather icon + temperature for each hour around the face
  *   - clear/partly-cloudy hours show a moon at night (real sunrise/sunset)
- *   - internet radio: click a station label under the time to stream it
+ *   - internet radio: station buttons to the right of the face
  *
  * Data comes straight from Open-Meteo (free, no key). The browser asks the
  * Geolocation API for its position and caches the response in localStorage
@@ -253,25 +253,32 @@ async function initWeather() {
 // ---------- radio ----------
 
 /**
- * Click a station label to stream it (the click satisfies the browser's
- * autoplay policy); click the active one again to stop. The labels are built
- * from CONFIG.stations, so editing that list is all it takes to change
- * stations. The active one is marked with ▶.
+ * Build the station buttons from CONFIG.stations and wire playback: click
+ * one to stream it (the click satisfies the browser's autoplay policy),
+ * click the active one again to stop. The active station is marked with ▶.
  */
 function initRadio() {
   const audio = $("radio-audio");
-  const group = document.querySelector(".stations");
-  if (!audio || !group || CONFIG.stations.length === 0) return;
+  const panel = $("stations");
+  if (!audio || !panel || CONFIG.stations.length === 0) return;
 
-  const nodes = [...group.querySelectorAll(".station")];
   let current = -1;
 
+  const buttons = CONFIG.stations.map((st, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "station";
+    b.setAttribute("aria-label", `Stream ${st.label}`);
+    b.addEventListener("click", () => play(i));
+    panel.appendChild(b);
+    return b;
+  });
+
   function render() {
-    nodes.forEach((g, i) => {
+    buttons.forEach((b, i) => {
       const active = i === current;
-      g.classList.toggle("active", active);
-      g.querySelector(".station-label").textContent =
-        (active ? "▶ " : "") + CONFIG.stations[i].label;
+      b.classList.toggle("active", active);
+      b.textContent = (active ? "▶ " : "") + CONFIG.stations[i].label;
     });
   }
 
@@ -300,15 +307,7 @@ function initRadio() {
     if (current !== -1) stop();
   });
 
-  nodes.forEach((g, i) => {
-    g.addEventListener("click", () => play(i));
-    g.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        play(i);
-      }
-    });
-  });
+  render();
 }
 
 // ---------- clock ----------
@@ -400,42 +399,6 @@ function buildClock() {
       "dominant-baseline": "central",
     })
   );
-
-  // radio station labels stacked on the right side of the face — click to
-  // stream, click again to stop
-  const stationGroup = svgEl("g", { class: "stations" });
-  const nStations = CONFIG.stations.length;
-  CONFIG.stations.forEach((st, i) => {
-    const x = 146;
-    const y = C + (i - (nStations - 1) / 2) * 14;
-    const g = svgEl("g", {
-      class: "station",
-      role: "button",
-      tabindex: 0,
-      "aria-label": `Stream ${st.label}`,
-    });
-    g.appendChild(
-      svgEl("rect", {
-        x: x - 24,
-        y: y - 7,
-        width: 48,
-        height: 14,
-        rx: 7,
-        class: "station-hit",
-      })
-    );
-    const label = svgEl("text", {
-      x,
-      y,
-      class: "station-label",
-      "text-anchor": "middle",
-      "dominant-baseline": "central",
-    });
-    label.textContent = st.label;
-    g.appendChild(label);
-    stationGroup.appendChild(g);
-  });
-  svg.appendChild(stationGroup);
 
   // hands
   const hourHand = makeHand(46, 3, "hand hand-hour");

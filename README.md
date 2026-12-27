@@ -9,8 +9,8 @@ no backend:
   placed right next to the corresponding hour on the clock face
 - **Moon at night** — clear / partly-cloudy hours after sunset (real
   sunrise/sunset from Open-Meteo, not a fixed hour guess) show 🌙
-- **Internet radio** — click a station label on the right of the face to
-  stream it (editable list: Хоризонт, Зорана, Дарик); click again to stop
+- **Internet radio** — station buttons to the right of the clock face; click
+  to stream (editable list: Хоризонт, Зорана, Дарик), click again to stop
 
 Weather comes from [Open-Meteo](https://open-meteo.com) — free, no API key.
 The browser asks the **Geolocation API** for its position (falling back to
