@@ -141,6 +141,12 @@ main {
 .station-panel {
   display: flex;
   flex-direction: column;
+  gap: 3vmin;
+}
+
+.station-list {
+  display: flex;
+  flex-direction: column;
   gap: 2.4vmin;
 }
 
@@ -148,7 +154,9 @@ main {
   appearance: none;
   background: none;
   border: 0;
-  padding: 0;
+  padding: 0.5vmin 1.4vmin;
+  margin-left: -1.4vmin; /* keep the text aligned; the pill may overhang */
+  border-radius: 999px;
   font: inherit;
   font-size: clamp(15px, 2.6vmin, 26px);
   font-weight: 600;
@@ -156,15 +164,51 @@ main {
   color: var(--muted);
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color 0.15s, background 0.15s;
 }
 
 .station:hover {
   color: var(--text);
 }
 
+/* selected (highlight only when not playing) */
+.station.selected {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+
+/* currently playing (▶ prefix + badge); wins over .selected */
 .station.active {
   color: var(--second);
+}
+
+/* ---------- mode row (on / off / news) ---------- */
+
+.mode-row {
+  display: flex;
+  gap: 1.6vmin;
+}
+
+.mode {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0.5vmin 1.5vmin;
+  font: inherit;
+  font-size: clamp(15px, 2.6vmin, 26px);
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 999px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.mode:hover {
+  color: var(--text);
+}
+
+.mode.active {
+  color: var(--second);
+  background: rgba(255, 107, 107, 0.14);
 }
 
 /* ---------- small screens ----------
@@ -214,6 +258,10 @@ main {
   }
 
   .station {
+    font-size: clamp(14px, 4vw, 20px);
+  }
+
+  .mode {
     font-size: clamp(14px, 4vw, 20px);
   }
 }

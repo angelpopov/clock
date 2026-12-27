@@ -7,8 +7,9 @@
  *   - current temperature above the center
  *   - weather icon + temperature for each hour around the face
  *   - clear/partly-cloudy hours show a moon at night (real sunrise/sunset)
- *   - internet radio: station buttons to the right of the face, with a
- *     YAMNet speech/music badge (🗣/🎵) on CORS-clean stations
+ *   - internet radio: station list + an on/off/news mode row to the right
+ *     of the face; YAMNet speech/music badge (🗣/🎵) on CORS-clean stations,
+ *     news mode fires at every hour and follows the speech
  *
  * Data comes straight from Open-Meteo (free, no key). The browser asks the
  * Geolocation API for its position and caches the response in localStorage
@@ -263,38 +264,71 @@ async function initWeather() {
 
 // ---------- radio ----------
 
+const NEWS_MAX_MS = 10 * 60_000; // safety cap per news session (CORS stations)
+const NEWS_GRACE_MS = 5 * 60_000; // fixed window for stations w/o detection
+const NEWS_NONSPEECH_STOPS = 3; // consecutive non-speech windows -> stop
+
 /**
- * Build the station buttons from CONFIG.stations and wire playback: click
- * one to stream it (the click satisfies the browser's autoplay policy),
- * click the active one again to stop. The active station is marked with ▶.
+ * Build the station buttons from CONFIG.stations and wire the mode row:
  *
- * CORS-clean stations play through #radio-scope, which Web Audio taps for
- * the YAMNet speech/music detector (classifier.js); its badge appears next
- * to the ▶ — "· …" while the model loads, then 🗣 or 🎵. Stations with
- * `cors: false` play through the plain #radio-audio element, no badge.
- * While a stream is connecting or stalled (Зорана can take 5–10 s before
- * its audio starts) the active button also shows "· …".
+ *   selected  — always exactly one station highlighted (default: first).
+ *               Clicking a station selects it; when one is playing, the
+ *               stream switches to the new selection, mode unchanged.
+ *   mode      — "off" | "on" | "news", set by the three buttons below the
+ *               list: ▶ plays the selected station, ■ stops everything,
+ *               📰 arms the news scheduler.
+ *
+ * News mode plays at HH:59:50 (model pre-warmed on arm) and follows the
+ * speech: CORS-clean stations keep playing while YAMNet hears 🗣 and stop
+ * after 3 consecutive non-speech windows (silence included — the analyzer's
+ * nonSpeechStreak); stations without CORS have no detector, so they get a
+ * fixed grace window to HH:05 instead. Every session is capped at 10
+ * minutes; after each session the scheduler re-arms for the next hour.
+ * State is session-local — a reload resets to mode off, first station.
+ *
+ * The badge renders next to the ▶ — "· …" while the model loads or the
+ * stream connects, then 🗣/🎵. Stations with `cors: false` play through the
+ * plain #radio-audio element (no badge); CORS-clean ones go through
+ * #radio-scope, tapped by Web Audio (classifier.js). Зорана's stream can
+ * take 5–10 s before audio starts — the "· …" dots cover that.
+ *
+ * window.__newsTargetMs, when set, replaces the next fire time — a hook
+ * for the headless selftest to fire news mode on demand.
  */
 function initRadio() {
   const plain = $("radio-audio");
   const scope = $("radio-scope");
-  const panel = $("stations");
-  if (!plain || !scope || !panel || CONFIG.stations.length === 0) return;
+  const list = $("station-list");
+  const modeRow = $("mode-row");
+  if (!plain || !scope || !list || !modeRow || CONFIG.stations.length === 0)
+    return;
 
-  let current = -1;
+  let selected = 0; // always exactly one (highlight only when not playing)
+  let current = -1; // station actually playing, or -1
+  let mode = "off"; // "off" | "on" | "news"
   let kind = null; // badge: null = pending, "" = model failed, else "🗣"/"🎵"
   let buffering = false; // stream connecting or stalled (Зорана can take
   // 5–10 s before its audio actually starts)
+
+  // news scheduler state
+  let newsTimer = null; // timeout until the next HH:59:50 fire
+  let newsWatch = null; // interval id while a news session plays
+  let newsDeadline = 0; // session end: HH:05 grace (plain) or 10-min cap
 
   const buttons = CONFIG.stations.map((st, i) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "station";
     b.setAttribute("aria-label", `Stream ${st.label}`);
-    b.addEventListener("click", () => play(i));
-    panel.appendChild(b);
+    b.addEventListener("click", () => select(i));
+    list.appendChild(b);
     return b;
   });
+
+  const modeButtons = [...modeRow.querySelectorAll(".mode")];
+  for (const b of modeButtons) {
+    b.addEventListener("click", () => setMode(b.dataset.mode));
+  }
 
   function labelText(i) {
     const st = CONFIG.stations[i];
@@ -308,8 +342,12 @@ function initRadio() {
   function render() {
     buttons.forEach((b, i) => {
       b.classList.toggle("active", i === current);
+      b.classList.toggle("selected", i === selected);
       b.textContent = labelText(i);
     });
+    for (const b of modeButtons) {
+      b.classList.toggle("active", b.dataset.mode === mode);
+    }
   }
 
   /** Pause an element and release its connection/buffer. */
@@ -319,7 +357,7 @@ function initRadio() {
     el.load();
   }
 
-  function stop() {
+  function stopPlayback() {
     current = -1;
     kind = null;
     buffering = false;
@@ -329,11 +367,7 @@ function initRadio() {
     render();
   }
 
-  function play(i) {
-    if (i === current) {
-      stop();
-      return;
-    }
+  function startStation(i) {
     current = i;
     kind = null;
     buffering = true;
@@ -343,7 +377,7 @@ function initRadio() {
       halt(plain);
       scope.src = st.url;
       scope.play().catch(() => {
-        if (current === i) stop(); // e.g. expired TLS cert, CORS, codec
+        if (current === i) stopPlayback(); // e.g. expired TLS cert, CORS, codec
       });
       window.RadioAnalyzer.start(scope, (k) => {
         kind = k;
@@ -353,10 +387,103 @@ function initRadio() {
       halt(scope);
       plain.src = st.url;
       plain.play().catch(() => {
-        if (current === i) stop();
+        if (current === i) stopPlayback();
       });
       window.RadioAnalyzer?.stop();
     }
+  }
+
+  /** Station click: select it, switching the stream when one is playing. */
+  function select(i) {
+    selected = i;
+    if (current !== -1 && current !== i) startStation(i);
+    render();
+  }
+
+  function setMode(m) {
+    if (m === "news") {
+      if (mode === "news") return; // already armed
+      mode = "news";
+      clearNewsTimer();
+      clearNewsWatch();
+      stopPlayback(); // clear the air; play at the hour
+      window.RadioAnalyzer?.preload(); // warm the model while waiting
+      scheduleNews();
+    } else if (m === "on") {
+      mode = "on";
+      clearNewsTimer(); // an explicit play beats the schedule
+      clearNewsWatch();
+      if (current !== selected) startStation(selected);
+    } else {
+      mode = "off";
+      clearNewsTimer();
+      clearNewsWatch();
+      stopPlayback();
+    }
+    render();
+  }
+
+  // ---------- news scheduler ----------
+
+  function clearNewsTimer() {
+    clearTimeout(newsTimer);
+    newsTimer = null;
+  }
+
+  function clearNewsWatch() {
+    clearInterval(newsWatch);
+    newsWatch = null;
+  }
+
+  /** Next fire time: HH:59:50 — ten seconds before the next hour. */
+  function nextNewsFire(now) {
+    const t = new Date(now);
+    t.setMinutes(59, 50, 0);
+    if (t <= now) t.setHours(t.getHours() + 1);
+    return t.getTime();
+  }
+
+  function scheduleNews() {
+    clearNewsTimer();
+    const now = Date.now();
+    // __newsTargetMs overrides the fire time (headless selftest hook)
+    const fireAt = window.__newsTargetMs ?? nextNewsFire(new Date(now));
+    newsTimer = setTimeout(fireNews, Math.max(0, fireAt - now));
+  }
+
+  function fireNews() {
+    newsTimer = null;
+    const now = Date.now();
+    startStation(selected);
+    const st = CONFIG.stations[selected];
+    if (st.cors) {
+      newsDeadline = now + NEWS_MAX_MS; // safety cap; the streak stops sooner
+    } else {
+      // no detector on the plain path — fixed grace window to HH:05
+      const top = new Date(now);
+      top.setMinutes(0, 0, 0);
+      top.setHours(top.getHours() + 1);
+      newsDeadline = top.getTime() + NEWS_GRACE_MS;
+    }
+    newsWatch = setInterval(newsTick, 2000);
+  }
+
+  function newsTick() {
+    if (current === -1) return endNewsSession(); // stream died mid-session
+    if (Date.now() >= newsDeadline) return endNewsSession();
+    const st = CONFIG.stations[selected];
+    if (st.cors) {
+      const dbg = window.RadioAnalyzer?.debug?.();
+      if (dbg && dbg.nonSpeechStreak >= NEWS_NONSPEECH_STOPS) {
+        endNewsSession();
+      }
+    }
+  }
+
+  function endNewsSession() {
+    clearNewsWatch();
+    stopPlayback();
+    scheduleNews(); // re-arm for the next hour
   }
 
   /** The element the current station is (or should be) playing through. */
@@ -367,7 +494,7 @@ function initRadio() {
 
   for (const el of [plain, scope]) {
     el.addEventListener("error", () => {
-      if (current !== -1) stop();
+      if (current !== -1) stopPlayback();
     });
     // "playing" once (and after every stall) clears the buffering dots;
     // "waiting" (re)shows them if the stream stalls mid-playback

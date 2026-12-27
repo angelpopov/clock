@@ -16,10 +16,12 @@ node --check app.js && node --check classifier.js
 - `app.js` — everything UI: `CONFIG` (lat/lon fallback, temp unit, station
   list with per-station `label`/`url`/`cors`), Open-Meteo fetch + localStorage
   cache (`clock-weather:<lat>,<lon>`, 10-min TTL), clock rendering, radio
-  play/switch/stop, badge text on station buttons.
+  station/mode state machine (selected + off/on/news), hourly news scheduler,
+  badge text on station buttons.
 - `classifier.js` — `window.RadioAnalyzer`: YAMNet speech/music detection via
   MediaPipe Tasks Audio (lazy CDN load). `start(el, onKind)` / `stop()` /
-  `debug()`.
+  `preload()` / `debug()`. `debug().nonSpeechStreak` (consecutive
+  silence/non-speech windows) is the news-mode stop signal.
 
 ## Radio gotchas (read before touching `initRadio`)
 
@@ -35,6 +37,13 @@ node --check app.js && node --check classifier.js
   `curl -sI -H "Origin: https://example.com" "<stream url>" | grep -i access-control`.
 - Zorana's stream takes ~5–10 s before audio starts; the active button shows
   `· …` from `playing`/`waiting` events meanwhile. Don't "fix" the delay.
+- **News mode**: `📰` arms a scheduler that fires at `HH:59:50` (model
+  pre-warmed via `preload()`), plays the selected station, and polls
+  `debug().nonSpeechStreak >= 3` every 2 s to stop when the news ends —
+  `cors: false` stations (no detector) get a fixed grace window to `HH:05`;
+  10-min cap either way. Re-arms after every session; state is session-local.
+  Set `window.__newsTargetMs` (before arming) to force the fire time — that's
+  the headless selftest hook.
 
 ## Headless testing
 

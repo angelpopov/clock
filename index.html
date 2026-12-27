@@ -14,8 +14,15 @@
       <div id="clock"></div>
     </section>
 
-    <!-- Radio station buttons, built from CONFIG.stations -->
-    <nav id="stations" class="station-panel" aria-label="Radio stations"></nav>
+    <!-- Radio: station buttons (built from CONFIG.stations) + mode row -->
+    <nav id="stations" class="station-panel" aria-label="Radio">
+      <div id="station-list" class="station-list"></div>
+      <div id="mode-row" class="mode-row">
+        <button type="button" class="mode" data-mode="on" aria-label="Play selected station" title="Play selected">▶</button>
+        <button type="button" class="mode" data-mode="off" aria-label="Stop" title="Stop">■</button>
+        <button type="button" class="mode" data-mode="news" aria-label="News at every hour" title="News at every hour">📰</button>
+      </div>
+    </nav>
   </main>
 
   <!-- hidden stream players; src set when a station label is clicked -->

@@ -9,10 +9,13 @@ A tiny **static** web page — `index.html`, `style.css`, `app.js`,
   placed right next to the corresponding hour on the clock face
 - **Moon at night** — clear / partly-cloudy hours after sunset (real
   sunrise/sunset from Open-Meteo, not a fixed hour guess) show 🌙
-- **Internet radio** — station buttons to the right of the clock face; click
-  to stream (editable list: Хоризонт, Зорана, Дарик), click again to stop
+- **Internet radio** — a station list with on / off / news mode buttons to
+  the right of the clock face (editable list: Хоризонт, Зорана, Дарик);
+  always exactly one station selected
 - **Speech/music detection** — while a CORS-friendly station plays, YAMNet
   listens and a badge appears next to the ▶: `▶ Дарик · 🗣` or `· 🎵`
+- **News mode** — 📰 plays the selected station from 10 s before every hour
+  and follows the speech, stopping when the news ends
 
 Weather comes from [Open-Meteo](https://open-meteo.com) — free, no API key.
 The browser asks the **Geolocation API** for its position (falling back to
@@ -122,6 +125,10 @@ in the browser:
 3. The badge renders next to the active station: `· …` while the model loads,
    then `· 🗣` / `· 🎵`.
 
+Each classified window also feeds `debug().nonSpeechStreak` — consecutive
+windows that are silence (input rms below a small floor) or not
+speech-dominant. News mode uses it to decide when the news has ended.
+
 The library (~23 MB wasm) and model (~4 MB) load lazily from CDN on the first
 CORS-station play and are browser-cached afterwards.
 
@@ -141,3 +148,21 @@ curl -sI -H "Origin: https://example.com" "<stream url>" | grep -i access-contro
 ```
 
 and set `cors: true` in `CONFIG.stations` when the header comes back.
+
+## Radio modes
+
+Three buttons under the station list:
+
+- **▶ on** — plays the selected station. Exactly one station is always
+  selected (subtle highlight); clicking another station selects it, and when
+  one is playing the stream switches to the new selection.
+- **■ off** — stops everything and cancels any scheduled news.
+- **📰 news** — arms the hourly session: plays at `HH:59:50` and keeps going
+  while YAMNet hears 🗣, stopping after 3 consecutive non-speech windows
+  (silence counts as non-speech). Stations without CORS have no detector, so
+  they play a fixed grace window to `HH:05` instead. Sessions are capped at
+  10 minutes and re-arm for the next hour; the model is pre-warmed when news
+  is armed, so the hour fires with no load stall.
+
+Mode/selection state is session-local — a reload resets to mode off and the
+first station selected.

@@ -15,6 +15,11 @@
  *   share = speech / (speech + music), averaged over recent windows
  *   share >= 0.6 -> "🗣"   share <= 0.4 -> "🎵"   otherwise keep previous
  *
+ * Each window also feeds debug().nonSpeechStreak — consecutive windows that
+ * are silence (rms under SILENCE_FLOOR) or non-speech-dominant. News mode
+ * uses it to decide when the news has ended. preload() warms the model
+ * without starting capture, so the hour can fire with no load stall.
+ *
  * MediaPipe Tasks Audio (no deps, ESM from jsDelivr) loads lazily on the
  * first play: ~23 MB wasm + ~4 MB YAMNet model, browser-cached afterwards.
  * classify() takes audio at any sample rate and splits it into YAMNet
@@ -61,6 +66,7 @@ window.RadioAnalyzer = (() => {
   const RING_S = 10; // ring buffer depth
   const SPEECH_SHARE = 0.6; // hysteresis thresholds
   const MUSIC_SHARE = 0.4;
+  const SILENCE_FLOOR = 0.003; // input rms below this counts as non-speech
 
   let ctx = null;
   let tap = null;
@@ -80,6 +86,7 @@ window.RadioAnalyzer = (() => {
   let runId = 0; // invalidates async callbacks after stop/restart
 
   let history = []; // speech shares of recent windows
+  let nonSpeechStreak = 0; // consecutive non-speech windows (news stop signal)
   let kind = null; // "🗣" | "🎵" | "" (model failed) | null (pending)
   let lastShare = null;
   let classifyCalls = 0;
@@ -190,6 +197,15 @@ window.RadioAnalyzer = (() => {
       if (avg >= SPEECH_SHARE) emit("🗣");
       else if (avg <= MUSIC_SHARE) emit("🎵");
       // inside the hysteresis band: keep the previous verdict
+
+      // News-mode stop signal: a window counts as speech only when it is
+      // not silence and classifies speech-dominant on its own. app.js
+      // polls debug().nonSpeechStreak and stops after 3 in a row.
+      const speechy =
+        lastRms >= SILENCE_FLOOR &&
+        lastShare !== null &&
+        lastShare >= SPEECH_SHARE;
+      nonSpeechStreak = speechy ? 0 : nonSpeechStreak + 1;
     } catch (err) {
       console.warn("radio analyzer: classify failed:", err);
     }
@@ -209,11 +225,17 @@ window.RadioAnalyzer = (() => {
       chunks = [];
       captured = 0;
       history = [];
+      nonSpeechStreak = 0;
       kind = null;
       lastShare = null;
       loadClassifier().catch(() => {});
       if (timer) clearInterval(timer);
       timer = setInterval(infer, TICK_MS);
+    },
+
+    /** Load the model without capturing (news mode pre-warms while waiting). */
+    preload() {
+      loadClassifier().catch(() => {});
     },
 
     /** Pause capture/inference (keeps the graph; resumed on next start). */
@@ -237,6 +259,7 @@ window.RadioAnalyzer = (() => {
         outRms: Number(outRms.toFixed(4)),
         modelState,
         classifyCalls,
+        nonSpeechStreak,
         share: lastShare === null ? null : Number(lastShare.toFixed(3)),
         kind,
         running,
