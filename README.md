@@ -1,72 +1,94 @@
 # Clock — analog time + temperature
 
-A tiny, zero-dependency web page served by Node.js:
+A tiny **static** web page — `index.html`, `style.css`, `app.js`, no build step,
+no backend:
 
 - **Analog clock** (browser local time, smooth second hand) with a digital readout
+- **Current temperature** above the center of the face
 - **Weather dial** — an icon and the temperature for each of the next 12 hours,
   placed right next to the corresponding hour on the clock face
+- **Moon at night** — clear / partly-cloudy hours after sunset (real
+  sunrise/sunset from Open-Meteo, not a fixed hour guess) show 🌙
 
 Weather comes from [Open-Meteo](https://open-meteo.com) — free, no API key.
-
-## Requirements
-
-Node.js **18+** (uses the built-in `fetch`). No `npm install` needed.
+The browser asks the **Geolocation API** for its position (falling back to
+Sofia) and calls Open-Meteo directly, caching the response in `localStorage`
+for 10 minutes.
 
 ## Run
 
-```sh
-node server.js
-# or: npm start
-```
-
-Open <http://localhost:3000>.
-
-## Configuration (environment variables)
-
-| Variable    | Default          | Description                          |
-| ----------- | ---------------- | ------------------------------------ |
-| `PORT`      | `3000`           | Port to listen on                    |
-| `LAT`       | `42.6977`        | Latitude (Sofia by default)          |
-| `LON`       | `23.3219`        | Longitude (Sofia by default)         |
-| `TEMP_UNIT` | `celsius`        | `celsius` or `fahrenheit`            |
-
-Example:
+Any static file server works:
 
 ```sh
-PORT=8080 LAT=43.2141 LON=27.9147 TEMP_UNIT=celsius node server.js   # Varna
+cd public && python3 -m http.server 3000
+# or: npx serve public
 ```
 
-`CLOCK_LAT` / `CLOCK_LON` are accepted as aliases for `LAT` / `LON`.
+Open <http://localhost:3000>. To deploy: drop `public/` on GitHub Pages,
+Cloudflare Pages, Netlify, S3, nginx — anything.
 
-## API
+## Geolocation
 
-`GET /api/weather` returns the transformed forecast:
+The browser prompts for location permission on first load. If it is denied
+(or times out after 10 s), the clock falls back to the coordinates in
+`CONFIG` (Sofia).
+
+Geolocation requires a **secure context**:
+
+- `https://…` — any normal host
+- `http://localhost` — always allowed
+- LAN IP — Chrome auto-trusts `.local` / `.localhost` names; for a raw IP
+  (e.g. `http://192.168.1.50:3000`) Chrome Android needs the host added under
+  *Settings → Site settings → Location*. Firefox and desktop behave the same
+  way for non-secure origins.
+
+The weather response is cached per location in `localStorage`
+(key `clock-weather:<lat>,<lon>`), so reloads are instant and Open-Meteo is
+queried at most once per 10 minutes per device — far under the free tier's
+10,000 calls/day limit (~144/day for a page left open 24/7).
+
+## Configuration
+
+Edit the `CONFIG` object at the top of `public/app.js`:
+
+| Field        | Default                    | Description                          |
+| ------------ | -------------------------- | ------------------------------------ |
+| `lat`/`lon`  | `42.6977` / `23.3219`      | Fallback location (Sofia)            |
+| `tempUnit`   | `"celsius"`                | `"celsius"` or `"fahrenheit"`        |
+| `cacheTtlMs` | `600000` (10 min)          | How long cached weather is reused    |
+
+## Weather data
+
+`GET https://api.open-meteo.com/v1/forecast` with:
+
+```
+current=temperature_2m,weather_code
+hourly=temperature_2m,weather_code
+daily=sunrise,sunset
+forecast_hours=24
+temperature_unit=<config>
+timezone=auto
+```
+
+`transformResponse()` in `app.js` reshapes it into the face model:
 
 ```json
 {
-  "location": { "latitude": 42.6977, "longitude": 23.3219, "timezone": "Europe/Sofia" },
+  "location": { "lat": 42.6977, "lon": 23.3219 },
   "unit": "°C",
-  "current": { "time": "2026-12-27T09:15", "temperature": 3.2, "weatherCode": 1 },
-  "forecast": [
-    { "label": "09:00", "temperature": 3.5, "weatherCode": 3 },
-    { "label": "10:00", "temperature": 5.1, "weatherCode": 2 },
-    { "label": "11:00", "temperature": 6.4, "weatherCode": 1 }
-  ],
+  "current": { "time": "2026-12-27T13:45", "temperature": 4.7, "weatherCode": 3 },
   "dial": [
-    { "label": "09:00", "temperature": 3.5, "weatherCode": 3, "night": false },
+    { "label": "14:00", "temperature": 4.8, "weatherCode": 3, "night": false },
     "... 12 entries, one per hour position on the analog face ..."
-  ],
-  "fetchedAt": "2026-12-27T07:16:00.000Z"
+  ]
 }
 ```
-
-The server caches Open-Meteo responses for 10 minutes with stale-while-revalidate
-(expired entries are served immediately while a refresh runs in the background),
-so the page stays fast and keeps working even if Open-Meteo has a blip.
-The browser re-fetches every 5 minutes.
 
 ## Notes
 
 - The clock shows the **browser's** local time; forecast hour labels are in the
-  weather location's timezone (returned by Open-Meteo with `timezone=auto`).
-- Static files live in `public/` and are served with basic path-traversal protection.
+  weather location's timezone (Open-Meteo `timezone=auto`), and night/day is
+  computed from the location's real sunrise/sunset.
+- Dial entries are built from Open-Meteo's local hourly timeline starting at
+  the top of the current hour — no client-timezone math involved.
+- SVG paint order puts the weather dial above the hands.

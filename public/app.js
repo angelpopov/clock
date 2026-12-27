@@ -1,71 +1,256 @@
 "use strict";
 
-const $ = (id) => document.getElementById(id);
-const pad = (n) => String(n).padStart(2, "0");
+/**
+ * Analog clock with a per-hour weather dial — fully static, no backend.
+ *
+ *   - analog hands in browser local time + digital HH:MM below the center
+ *   - current temperature above the center
+ *   - weather icon + temperature for each hour around the face
+ *   - clear/partly-cloudy hours show a moon at night (real sunrise/sunset)
+ *
+ * Data comes straight from Open-Meteo (free, no key). The browser asks the
+ * Geolocation API for its position and caches the response in localStorage
+ * for CACHE_TTL_MS, so repeat loads are instant and rate limits are safe.
+ *
+ * Geolocation needs a secure context: https, http://localhost, or a LAN
+ * address trusted by the browser (Chrome auto-trusts .local; on Android,
+ * Chrome menu → Settings → Site settings → Location → add your host).
+ */
 
-// ---------- WMO weather codes ----------
+// ---------- configuration ----------
 
+const CONFIG = {
+  // Fallback location (Sofia) when permission is denied or unavailable
+  lat: 42.6977,
+  lon: 23.3219,
+  // "celsius" | "fahrenheit"
+  tempUnit: "celsius",
+  // Refetch Open-Meteo at most every 10 minutes
+  cacheTtlMs: 10 * 60 * 1000,
+};
+
+const API_BASE = "https://api.open-meteo.com/v1/forecast";
 const WEATHER_CODES = {
   0: ["☀️", "Clear sky"],
   1: ["🌤️", "Mainly clear"],
   2: ["⛅", "Partly cloudy"],
   3: ["☁️", "Overcast"],
   45: ["🌫️", "Fog"],
-  48: ["🌫️", "Rime fog"],
+  48: ["🌫️", "Depositing rime fog"],
   51: ["🌦️", "Light drizzle"],
   53: ["🌦️", "Drizzle"],
-  55: ["🌧️", "Dense drizzle"],
+  55: ["🌦️", "Dense drizzle"],
   56: ["🌧️", "Freezing drizzle"],
-  57: ["🌧️", "Freezing drizzle"],
-  61: ["🌧️", "Light rain"],
+  57: ["🌧️", "Dense freezing drizzle"],
+  61: ["🌧️", "Slight rain"],
   63: ["🌧️", "Rain"],
   65: ["🌧️", "Heavy rain"],
   66: ["🌧️", "Freezing rain"],
-  67: ["🌧️", "Freezing rain"],
-  71: ["🌨️", "Light snow"],
+  67: ["🌧️", "Heavy freezing rain"],
+  71: ["🌨️", "Slight snow"],
   73: ["🌨️", "Snow"],
   75: ["❄️", "Heavy snow"],
-  77: ["🌨️", "Snow grains"],
-  80: ["🌦️", "Light showers"],
+  77: ["❄️", "Snow grains"],
+  80: ["🌦️", "Slight showers"],
   81: ["🌧️", "Showers"],
-  82: ["🌧️", "Heavy showers"],
+  82: ["⛈️", "Violent showers"],
   85: ["🌨️", "Snow showers"],
   86: ["🌨️", "Heavy snow showers"],
   95: ["⛈️", "Thunderstorm"],
   96: ["⛈️", "Thunderstorm with hail"],
-  99: ["⛈️", "Thunderstorm, heavy hail"],
+  99: ["⛈️", "Thunderstorm with heavy hail"],
 };
 
 function describeCode(code) {
-  return WEATHER_CODES[code] || ["🌡️", ""];
+  return WEATHER_CODES[code] ?? ["❔", `Code ${code}`];
 }
 
 // Sun-based icons (clear 0, mainly clear 1, partly cloudy 2) show a moon
 // after sunset / before sunrise.
 function dialIcon(entry) {
-  const sunCodes = entry.weatherCode === 0 || entry.weatherCode === 1 || entry.weatherCode === 2;
+  const sunCodes =
+    entry.weatherCode === 0 || entry.weatherCode === 1 || entry.weatherCode === 2;
   return entry.night && sunCodes ? "🌙" : describeCode(entry.weatherCode)[0];
 }
 
-function fmtTemp(t) {
-  if (t == null || !Number.isFinite(t)) return "--";
-  const v = Math.round(t * 10) / 10;
-  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+function fmtTemp(value) {
+  return typeof value === "number" ? value.toFixed(1) : "–";
 }
 
-// ---------- analog clock ----------
+// ---------- weather ----------
+
+const $ = (id) => document.getElementById(id);
+
+function cacheKey(lat, lon) {
+  return `clock-weather:${lat.toFixed(3)},${lon.toFixed(3)}`;
+}
+
+function buildForecastUrl(lat, lon) {
+  const params = new URLSearchParams({
+    latitude: lat,
+    longitude: lon,
+    current: "temperature_2m,weather_code",
+    hourly: "temperature_2m,weather_code",
+    daily: "sunrise,sunset",
+    forecast_hours: 24,
+    temperature_unit: CONFIG.tempUnit,
+    timezone: "auto",
+  });
+  return `${API_BASE}?${params}`;
+}
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+
+/** Open-Meteo local ISO timestamp -> "HH:MM" for a 24h clock. */
+function localHour(iso) {
+  return `${iso.slice(11, 13)}:00`;
+}
+
+/** "2026-12-27T01:00" + n hours -> same format (calendar-safe via UTC math). */
+function addHours(iso, n) {
+  const base = Date.UTC(
+    +iso.slice(0, 4),
+    +iso.slice(5, 7) - 1,
+    +iso.slice(8, 10),
+    +iso.slice(11, 13)
+  );
+  const d = new Date(base + n * 3_600_000);
+  return (
+    `${pad2(d.getUTCFullYear())}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}` +
+    `T${pad2(d.getUTCHours())}:00`
+  );
+}
+
+/**
+ * Reshape the Open-Meteo response into what the face needs:
+ *   { location, unit, current, dial: [{label, temperature, weatherCode, night} x12] }
+ */
+function transformResponse(raw, lat, lon) {
+  const h = raw.hourly ?? {};
+  const d = raw.daily ?? {};
+  const times = h.time ?? [];
+  const codes = h.weather_code ?? [];
+  const temps = h.temperature_2m ?? [];
+
+  const sunrise = d.sunrise?.[0] ?? null; // "2026-12-27T07:42"
+  const sunset = d.sunset?.[0] ?? null;
+
+  // next 12 hours of Open-Meteo's local timeline (timezone=auto), starting
+  // from the top of the current hour; night flag from real sunrise/sunset
+  const dial = [];
+  const first = times[0];
+  if (first) {
+    const startHour = first.slice(0, 13);
+    for (let i = 0; i < 12; i++) {
+      const iso = addHours(startHour, i);
+      const idx = times.indexOf(iso);
+      if (idx === -1) continue;
+      dial.push({
+        label: localHour(iso),
+        temperature: temps[idx],
+        weatherCode: codes[idx],
+        night: Boolean(
+          sunrise && sunset && (iso >= sunset || iso < sunrise)
+        ),
+      });
+    }
+  }
+
+  return {
+    location: { lat, lon },
+    unit: CONFIG.tempUnit === "fahrenheit" ? "°F" : "°C",
+    current: {
+      time: raw.current?.time ?? null,
+      temperature: raw.current?.temperature_2m ?? null,
+      weatherCode: raw.current?.weather_code ?? null,
+    },
+    dial,
+  };
+}
+
+async function fetchWeather(lat, lon) {
+  const res = await fetch(buildForecastUrl(lat, lon));
+  if (!res.ok) throw new Error(`Open-Meteo responded with HTTP ${res.status}`);
+  return transformResponse(await res.json(), lat, lon);
+}
+
+/** Cached fetch — localStorage TTL per location, skip while fresh. */
+async function loadWeather(lat, lon) {
+  const key = cacheKey(lat, lon);
+  try {
+    const cached = JSON.parse(localStorage.getItem(key) || "null");
+    if (cached && Date.now() - cached.cachedAt < CONFIG.cacheTtlMs) {
+      applyWeather(cached.data);
+      return;
+    }
+  } catch {
+    /* private mode / corrupted entry — fall through to a fresh fetch */
+  }
+
+  const data = await fetchWeather(lat, lon);
+  try {
+    localStorage.setItem(key, JSON.stringify({ cachedAt: Date.now(), data }));
+  } catch {
+    /* storage full — data still applied */
+  }
+  applyWeather(data);
+}
+
+function applyWeather(data) {
+  const unit = data.unit || "°C";
+  $("clock-temp").textContent = `${fmtTemp(data.current?.temperature)}${unit}`;
+  renderDial(data.dial || []);
+}
+
+// ---------- geolocation ----------
+
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!("geolocation" in navigator)) {
+      reject(new Error("geolocation not supported"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+      (err) => reject(err),
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 15 * 60 * 1000 }
+    );
+  });
+}
+
+async function initWeather() {
+  let loc;
+  try {
+    loc = await getPosition();
+  } catch {
+    loc = { lat: CONFIG.lat, lon: CONFIG.lon }; // denied / timeout -> Sofia
+  }
+  try {
+    await loadWeather(loc.lat, loc.lon);
+  } catch (err) {
+    console.warn("weather fetch failed:", err.message);
+  }
+}
+
+// ---------- clock ----------
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const C = 100; // center of the 200x200 viewBox
+const DIAL_ICON_R = 88; // icon ring, near the rim
+const DIAL_TEMP_R = 73; // temperature ring, just inside the icons
 
-function svgEl(tag, attrs = {}) {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  return el;
+function svgEl(tag, attrs) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    node.setAttribute(key, value);
+  }
+  return node;
 }
 
 function makeHand(length, width, className, tail = 0) {
-  return svgEl("line", {
+  const hand = svgEl("line", {
     x1: C,
     y1: C + tail,
     x2: C,
@@ -73,18 +258,18 @@ function makeHand(length, width, className, tail = 0) {
     class: className,
     "stroke-width": width,
   });
+  return hand;
 }
 
-function buildClock(container) {
+function buildClock() {
   const svg = svgEl("svg", {
     viewBox: "0 0 200 200",
     class: "analog-clock",
     role: "img",
-    "aria-label": "Analog clock",
+    "aria-label": "Analog clock with weather dial",
   });
 
-  // face fills the whole viewBox so the square clock is edge-to-edge
-  // (r=99 with stroke-width 2 bleeds 1 unit past the viewBox on each side)
+  // face + decorative ring (face fills the whole viewBox, edge-to-edge)
   svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 99, class: "clock-face" }));
   svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 94, class: "clock-inner-ring" }));
 
@@ -139,70 +324,54 @@ function buildClock(container) {
     })
   );
 
+  // hands
   const hourHand = makeHand(46, 3, "hand hand-hour");
   const minuteHand = makeHand(66, 2, "hand hand-minute");
   const secondHand = makeHand(74, 0.8, "hand hand-second", 18);
 
   svg.append(hourHand, minuteHand, secondHand);
+
+  // center cap
   svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 4.5, class: "clock-cap" }));
 
-  // dial is appended last so the weather labels render on top of the hands
-  svg.appendChild(svgEl("g", { class: "dial" }));
+  // per-hour weather dial — appended last so labels sit on top of the hands
+  const dialGroup = svgEl("g", { class: "dial" });
+  svg.appendChild(dialGroup);
 
-  container.appendChild(svg);
-  return { hour: hourHand, minute: minuteHand, second: secondHand };
-}
+  $("clock").appendChild(svg);
 
-function renderDigital(now) {
-  $("clock-time").textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-}
+  // ---------- animation ----------
 
-function startClock() {
-  const hands = buildClock($("clock"));
-  let lastSecond = -1;
+  function renderDigital(now) {
+    $("clock-time").textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  }
 
-  function frame() {
+  function tick() {
     const now = new Date();
     const seconds = now.getSeconds() + now.getMilliseconds() / 1000;
     const minutes = now.getMinutes() + seconds / 60;
     const hours = (now.getHours() % 12) + minutes / 60;
 
-    hands.second.setAttribute("transform", `rotate(${seconds * 6} ${C} ${C})`);
-    hands.minute.setAttribute("transform", `rotate(${minutes * 6} ${C} ${C})`);
-    hands.hour.setAttribute("transform", `rotate(${hours * 30} ${C} ${C})`);
+    hourHand.setAttribute("transform", `rotate(${hours * 30} ${C} ${C})`);
+    minuteHand.setAttribute("transform", `rotate(${minutes * 6} ${C} ${C})`);
+    secondHand.setAttribute("transform", `rotate(${seconds * 6} ${C} ${C})`);
 
-    if (now.getSeconds() !== lastSecond) {
-      lastSecond = now.getSeconds();
-      renderDigital(now);
-    }
-    requestAnimationFrame(frame);
+    renderDigital(now);
+    requestAnimationFrame(tick);
   }
 
-  frame();
+  requestAnimationFrame(tick);
 }
-
-// ---------- weather ----------
-
-function renderWeather(data) {
-  const unit = data.unit || "°C";
-  $("clock-temp").textContent = `${fmtTemp(data.current?.temperature)}${unit}`;
-  renderDial(data.dial || []);
-}
-
-// ---------- dial: weather next to each hour on the analog face ----------
-
-const DIAL_ICON_R = 88; // icon ring, near the rim
-const DIAL_TEMP_R = 73; // temperature ring, just inside the icons
 
 function renderDial(entries) {
-  const g = document.querySelector("svg .dial");
+  const g = document.querySelector(".dial");
   if (!g) return;
   g.textContent = "";
 
   const currentHour = new Date().getHours();
 
   for (const e of entries) {
-    const hour = parseInt(e.label, 10) % 12; // "09:00" → 9
+    const hour = parseInt(e.label, 10) % 12; // "09:00" -> 9
     if (!Number.isFinite(hour)) continue;
     const angle = (hour * 30 * Math.PI) / 180;
     const icon = dialIcon(e);
@@ -229,18 +398,7 @@ function renderDial(entries) {
   }
 }
 
-async function loadWeather() {
-  try {
-    const res = await fetch("api/weather", { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    renderWeather(await res.json());
-  } catch (err) {
-    console.error("weather load failed:", err.message);
-  }
-}
-
 // ---------- boot ----------
 
-startClock();
-loadWeather();
-setInterval(loadWeather, 5 * 60 * 1000);
+buildClock();
+initWeather();
