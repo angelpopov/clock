@@ -266,7 +266,7 @@ async function initWeather() {
 
 const NEWS_MAX_MS = 10 * 60_000; // safety cap per news session (CORS stations)
 const NEWS_GRACE_MS = 5 * 60_000; // fixed window for stations w/o detection
-const NEWS_NONSPEECH_STOPS = 3; // consecutive non-speech windows -> stop
+const NEWS_NONSPEECH_STOPS = 3; // non-speech windows after the first 🗣 -> stop
 
 /**
  * Build the station buttons from CONFIG.stations and wire the mode row:
@@ -278,13 +278,15 @@ const NEWS_NONSPEECH_STOPS = 3; // consecutive non-speech windows -> stop
  *               list: ▶ plays the selected station, ■ stops everything,
  *               📰 arms the news scheduler.
  *
- * News mode plays at HH:59:50 (model pre-warmed on arm) and follows the
- * speech: CORS-clean stations keep playing while YAMNet hears 🗣 and stop
- * after 3 consecutive non-speech windows (silence included — the analyzer's
- * nonSpeechStreak); stations without CORS have no detector, so they get a
- * fixed grace window to HH:05 instead. Every session is capped at 10
- * minutes; after each session the scheduler re-arms for the next hour.
- * State is session-local — a reload resets to mode off, first station.
+ * News mode plays at HH:59:50 (model pre-warmed on arm). CORS-clean
+ * stations first wait for speech — the 🗣 verdict is the news starting, so
+ * an intro jingle or a silent lead-in can't end the session — then follow
+ * it and stop after 3 consecutive non-speech windows (silence included,
+ * the analyzer's nonSpeechStreak). Stations without CORS have no detector,
+ * so they get a fixed grace window to HH:05 instead. Every session is
+ * capped at 10 minutes; after each session the scheduler re-arms for the
+ * next hour. State is session-local — a reload resets to mode off, first
+ * station.
  *
  * The badge renders next to the ▶ — "· …" while the model loads or the
  * stream connects, then 🗣/🎵. Stations with `cors: false` play through the
@@ -314,6 +316,7 @@ function initRadio() {
   let newsTimer = null; // timeout until the next HH:59:50 fire
   let newsWatch = null; // interval id while a news session plays
   let newsDeadline = 0; // session end: HH:05 grace (plain) or 10-min cap
+  let newsSpeaking = false; // 🗣 heard once — now follow the speech, not wait for it
 
   const buttons = CONFIG.stations.map((st, i) => {
     const b = document.createElement("button");
@@ -454,10 +457,11 @@ function initRadio() {
   function fireNews() {
     newsTimer = null;
     const now = Date.now();
+    newsSpeaking = false;
     startStation(selected);
     const st = CONFIG.stations[selected];
     if (st.cors) {
-      newsDeadline = now + NEWS_MAX_MS; // safety cap; the streak stops sooner
+      newsDeadline = now + NEWS_MAX_MS; // safety cap; speech end stops sooner
     } else {
       // no detector on the plain path — fixed grace window to HH:05
       const top = new Date(now);
@@ -474,8 +478,13 @@ function initRadio() {
     const st = CONFIG.stations[selected];
     if (st.cors) {
       const dbg = window.RadioAnalyzer?.debug?.();
-      if (dbg && dbg.nonSpeechStreak >= NEWS_NONSPEECH_STOPS) {
-        endNewsSession();
+      if (dbg) {
+        if (newsSpeaking) {
+          // speech was heard — stop once it disappears
+          if (dbg.nonSpeechStreak >= NEWS_NONSPEECH_STOPS) endNewsSession();
+        } else if (dbg.kind === "🗣") {
+          newsSpeaking = true; // news started; from here the streak decides
+        }
       }
     }
   }

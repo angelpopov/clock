@@ -127,7 +127,8 @@ in the browser:
 
 Each classified window also feeds `debug().nonSpeechStreak` — consecutive
 windows that are silence (input rms below a small floor) or not
-speech-dominant. News mode uses it to decide when the news has ended.
+speech-dominant. News mode waits for the first 🗣, then uses the streak to
+decide when the news has ended.
 
 The library (~23 MB wasm) and model (~4 MB) load lazily from CDN on the first
 CORS-station play and are browser-cached afterwards.
@@ -157,8 +158,9 @@ Three buttons under the station list:
   selected (subtle highlight); clicking another station selects it, and when
   one is playing the stream switches to the new selection.
 - **■ off** — stops everything and cancels any scheduled news.
-- **📰 news** — arms the hourly session: plays at `HH:59:50` and keeps going
-  while YAMNet hears 🗣, stopping after 3 consecutive non-speech windows
+- **📰 news** — arms the hourly session: plays at `HH:59:50` and waits for
+  the first 🗣 (the news starting — an intro jingle can't end anything),
+  then follows the speech and stops after 3 consecutive non-speech windows
   (silence counts as non-speech). Stations without CORS have no detector, so
   they play a fixed grace window to `HH:05` instead. Sessions are capped at
   10 minutes and re-arm for the next hour; the model is pre-warmed when news

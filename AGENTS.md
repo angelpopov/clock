@@ -38,12 +38,13 @@ node --check app.js && node --check classifier.js
 - Zorana's stream takes ~5–10 s before audio starts; the active button shows
   `· …` from `playing`/`waiting` events meanwhile. Don't "fix" the delay.
 - **News mode**: `📰` arms a scheduler that fires at `HH:59:50` (model
-  pre-warmed via `preload()`), plays the selected station, and polls
-  `debug().nonSpeechStreak >= 3` every 2 s to stop when the news ends —
-  `cors: false` stations (no detector) get a fixed grace window to `HH:05`;
-  10-min cap either way. Re-arms after every session; state is session-local.
-  Set `window.__newsTargetMs` (before arming) to force the fire time — that's
-  the headless selftest hook.
+  pre-warmed via `preload()`), plays the selected station, waits for the
+  first `🗣` verdict (news started — jingles can't end the session), then
+  polls `debug().nonSpeechStreak >= 3` every 2 s and stops when the speech
+  ends — `cors: false` stations (no detector) get a fixed grace window to
+  `HH:05`; 10-min cap either way. Re-arms after every session; state is
+  session-local. Set `window.__newsTargetMs` (before arming) to force the
+  fire time — that's the headless selftest hook.
 
 ## Headless testing
 
