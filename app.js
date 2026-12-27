@@ -455,34 +455,21 @@ function initRadio() {
   const certHintLink = $("cert-hint-link");
   const certAsked = new Set(); // stations already offered a bypass this session
 
-  /** Probe a rejected play(): a no-cors fetch that reaches the server comes
-   *  back opaque (TLS fine — the failure was something else); a TypeError
-   *  means the connection itself was refused — the expired-cert case. */
-  async function tlsBlocked(url) {
-    const ctl = new AbortController();
-    try {
-      const res = await fetch(url, {
-        mode: "no-cors",
-        cache: "no-store",
-        signal: ctl.signal,
-      });
-      ctl.abort(); // the probe may have started a download — cut it loose
-      return res.type === "opaque";
-    } catch {
-      return true; // network/TLS error — treat as a cert problem
-    }
-  }
-
-  /** Offer the bypass once per station per page session: open the stream
-   *  URL in a tab so the user can click through the cert warning (Chrome
-   *  records the exception and the media element loads afterwards). If the
-   *  popup is blocked, fall back to an inline link under the mode row. */
-  async function certBypass(st, i) {
+  /** A rejected play() is usually the expired-cert case (Епархийски глас):
+   *  Chrome only accepts a cert exception through the interstitial, which a
+   *  media element can't trigger — open the stream URL in a tab so the user
+   *  can click through it; the exception then covers the media load too.
+   *  No fetch probe to confirm: a no-cors fetch can't see the per-origin
+   *  cert exception (navigation and media can), so it lies after the first
+   *  click-through. window.open from this promise chain has lost user
+   *  activation (headless-verified: BLOCKED), so the hint — shown on every
+   *  rejection — is the reliable path: one click on its link opens the page. */
+  function certBypass(st, i) {
     if (certAsked.has(i)) return;
     certAsked.add(i);
-    if (!(await tlsBlocked(st.url))) return; // server reachable — not a cert
     certHintLink.href = st.url;
-    if (!window.open(st.url, "_blank")) certHint.hidden = false;
+    certHint.hidden = false;
+    window.open(st.url, "_blank"); // best effort; the hint is the fallback
   }
 
   /** Station click: select it, switching the stream when one is playing. */
