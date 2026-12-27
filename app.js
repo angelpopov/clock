@@ -266,7 +266,11 @@ async function initWeather() {
 
 const NEWS_MAX_MS = 10 * 60_000; // safety cap per news session (CORS stations)
 const NEWS_GRACE_MS = 5 * 60_000; // fixed window for stations w/o detection
-const NEWS_NONSPEECH_STOPS = 3; // non-speech windows after the first 🗣 -> stop
+// Non-speech windows after the first 🗣 before the session stops. Boundary
+// windows tolerate ~40% speech, so a 6 s jingle can still produce 3
+// consecutive non-speech windows; 5 rides out jingles up to ~9 s, at the
+// cost of ~5 s extra stop delay after real speech ends.
+const NEWS_NONSPEECH_STOPS = 5;
 
 /**
  * Build the station buttons from CONFIG.stations and wire the mode row:
@@ -281,7 +285,7 @@ const NEWS_NONSPEECH_STOPS = 3; // non-speech windows after the first 🗣 -> st
  * News mode plays at HH:59:50 (model pre-warmed on arm). CORS-clean
  * stations first wait for speech — the 🗣 verdict is the news starting, so
  * an intro jingle or a silent lead-in can't end the session — then follow
- * it and stop after 3 consecutive non-speech windows (silence included,
+ * it and stop after 5 consecutive non-speech windows (silence included,
  * the analyzer's nonSpeechStreak). Stations without CORS have no detector,
  * so they get a fixed grace window to HH:05 instead. Every session is
  * capped at 10 minutes; after each session the scheduler re-arms for the

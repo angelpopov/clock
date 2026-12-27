@@ -200,7 +200,8 @@ window.RadioAnalyzer = (() => {
 
       // News-mode stop signal: a window counts as speech only when it is
       // not silence and classifies speech-dominant on its own. app.js
-      // polls debug().nonSpeechStreak and stops after 3 in a row.
+      // polls debug().nonSpeechStreak and stops after NEWS_NONSPEECH_STOPS
+      // (currently 5) consecutive non-speech windows.
       const speechy =
         lastRms >= SILENCE_FLOOR &&
         lastShare !== null &&

@@ -40,7 +40,7 @@ node --check app.js && node --check classifier.js
 - **News mode**: `📰` arms a scheduler that fires at `HH:59:50` (model
   pre-warmed via `preload()`), plays the selected station, waits for the
   first `🗣` verdict (news started — jingles can't end the session), then
-  polls `debug().nonSpeechStreak >= 3` every 2 s and stops when the speech
+  polls `debug().nonSpeechStreak >= 5` every 2 s and stops when the speech
   ends — `cors: false` stations (no detector) get a fixed grace window to
   `HH:05`; 10-min cap either way. Re-arms after every session; state is
   session-local. Set `window.__newsTargetMs` (before arming) to force the

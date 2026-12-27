@@ -4,7 +4,7 @@ A tiny **static** web page — `index.html`, `style.css`, `app.js`,
 `classifier.js`, no build step, no backend:
 
 - **Analog clock** (browser local time, smooth second hand) with a digital readout
-- **Current temperature** above the center of the face
+- **Current temperature** above the current hour's weather icon on the dial
 - **Weather dial** — an icon and the temperature for each of the next 12 hours,
   placed right next to the corresponding hour on the clock face
 - **Moon at night** — clear / partly-cloudy hours after sunset (real
@@ -160,7 +160,7 @@ Three buttons under the station list:
 - **■ off** — stops everything and cancels any scheduled news.
 - **📰 news** — arms the hourly session: plays at `HH:59:50` and waits for
   the first 🗣 (the news starting — an intro jingle can't end anything),
-  then follows the speech and stops after 3 consecutive non-speech windows
+  then follows the speech and stops after 5 consecutive non-speech windows
   (silence counts as non-speech). Stations without CORS have no detector, so
   they play a fixed grace window to `HH:05` instead. Sessions are capped at
   10 minutes and re-arm for the next hour; the model is pre-warmed when news
