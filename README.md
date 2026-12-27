@@ -3,8 +3,8 @@
 A tiny, zero-dependency web page served by Node.js:
 
 - **Analog clock** (browser local time, smooth second hand) with a digital readout
-- **Current temperature** with a weather description
-- **Next 3 hours** forecast with a mini bar chart
+- **Weather dial** — an icon and the temperature for each of the next 12 hours,
+  placed right next to the corresponding hour on the clock face
 
 Weather comes from [Open-Meteo](https://open-meteo.com) — free, no API key.
 

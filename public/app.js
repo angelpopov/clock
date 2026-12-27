@@ -98,6 +98,18 @@ function buildClock(container) {
   // container for the per-hour weather labels (filled in by renderDial)
   svg.appendChild(svgEl("g", { class: "dial" }));
 
+  // digital time window on the face (updated by renderDigital)
+  svg.appendChild(
+    svgEl("text", {
+      id: "clock-time",
+      x: C,
+      y: 130,
+      class: "clock-time",
+      "text-anchor": "middle",
+      "dominant-baseline": "central",
+    })
+  );
+
   const hourHand = makeHand(46, 6, "hand hand-hour");
   const minuteHand = makeHand(66, 4, "hand hand-minute");
   const secondHand = makeHand(74, 1.6, "hand hand-second", 18);
@@ -111,14 +123,8 @@ function buildClock(container) {
 }
 
 function renderDigital(now) {
-  $("digital-time").textContent =
+  $("clock-time").textContent =
     `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  $("digital-date").textContent = now.toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 }
 
 function startClock() {
@@ -148,58 +154,7 @@ function startClock() {
 // ---------- weather ----------
 
 function renderWeather(data) {
-  const unit = data.unit || "°C";
-
-  $("temp-now").innerHTML = `${fmtTemp(data.current?.temperature)}<span class="unit">${unit}</span>`;
-
-  const [icon, label] = describeCode(data.current?.weatherCode);
-  $("weather-desc").textContent = label ? `${icon} ${label}` : icon;
-
-  const container = $("forecast");
-  container.textContent = "";
-
-  const temps = (data.forecast || [])
-    .map((f) => f.temperature)
-    .filter((v) => Number.isFinite(v));
-  const min = temps.length ? Math.min(...temps) : 0;
-  const max = temps.length ? Math.max(...temps) : 1;
-
-  for (const f of data.forecast || []) {
-    const card = document.createElement("div");
-    card.className = "card";
-
-    const labelEl = document.createElement("div");
-    labelEl.className = "card-label";
-    labelEl.textContent = f.label;
-
-    const [icon, desc] = describeCode(f.weatherCode);
-    const iconEl = document.createElement("div");
-    iconEl.className = "card-icon";
-    iconEl.textContent = icon;
-    iconEl.title = desc;
-
-    const track = document.createElement("div");
-    track.className = "bar-track";
-    const fill = document.createElement("div");
-    fill.className = "bar-fill";
-    const pct = max === min ? 60 : 25 + ((f.temperature - min) / (max - min)) * 75;
-    fill.style.height = `${pct}%`;
-    track.appendChild(fill);
-
-    const tempEl = document.createElement("div");
-    tempEl.className = "card-temp";
-    tempEl.textContent = `${fmtTemp(f.temperature)}${unit}`;
-
-    card.append(labelEl, iconEl, track, tempEl);
-    container.appendChild(card);
-  }
-
   renderDial(data.dial || []);
-
-  $("weather-tz").textContent = data.location?.timezone || "";
-  $("weather-updated").textContent = data.fetchedAt
-    ? `Updated ${new Date(data.fetchedAt).toLocaleTimeString()}`
-    : "";
 }
 
 // ---------- dial: weather next to each hour on the analog face ----------
@@ -243,15 +198,12 @@ function renderDial(entries) {
 }
 
 async function loadWeather() {
-  const errorEl = $("weather-error");
   try {
     const res = await fetch("api/weather", { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     renderWeather(await res.json());
-    errorEl.hidden = true;
   } catch (err) {
-    errorEl.textContent = `Weather unavailable (${err.message}). Will retry.`;
-    errorEl.hidden = false;
+    console.error("weather load failed:", err.message);
   }
 }
 

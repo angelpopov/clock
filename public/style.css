@@ -9,8 +9,6 @@
   --border: rgba(255, 255, 255, 0.07);
   --text: #e9ebf2;
   --muted: #9298ab;
-  --faint: #5c6274;
-  --accent: #7aa2ff;
   --second: #ff6b6b;
 }
 
@@ -23,39 +21,34 @@ body {
   margin: 0;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--text);
-  background: radial-gradient(1200px 800px at 20% -10%, var(--bg-2), var(--bg-1));
+  background: radial-gradient(1200px 800px at 50% -10%, var(--bg-2), var(--bg-1));
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
-  padding: 32px 20px;
+}
+
+main,
+.clock-panel {
+  width: 100%;
+  height: 100dvh;
 }
 
 main {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 28px;
-  width: min(1200px, 100%);
-}
-
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 24px;
-  padding: 36px;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 26px;
+}
+
+.clock-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* ---------- analog clock ---------- */
 
 .analog-clock {
-  width: min(100%, 520px);
+  width: min(100vw, 100dvh);
   height: auto;
   display: block;
 }
@@ -121,173 +114,14 @@ main {
   stroke-width: 2;
 }
 
-.digital {
-  text-align: center;
-}
+/* digital time window on the clock face */
 
-#digital-time {
-  font-size: 2.4rem;
+.clock-time {
+  font-size: 19px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
+  fill: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
-#digital-date {
-  color: var(--muted);
-  margin-top: 4px;
-  font-size: 1.05rem;
-}
 
-/* ---------- temperature ---------- */
-
-.weather-panel {
-  align-items: stretch;
-}
-
-.weather-current {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.temp-now {
-  font-size: clamp(3.4rem, 8vw, 5rem);
-  font-weight: 650;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.temp-now .unit {
-  font-size: 0.42em;
-  font-weight: 500;
-  color: var(--muted);
-  margin-left: 0.15em;
-}
-
-.weather-desc {
-  color: var(--muted);
-  font-size: 1.05rem;
-}
-
-.forecast-title {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--muted);
-  margin: 0;
-  font-weight: 600;
-}
-
-.forecast {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  width: 100%;
-}
-
-.card {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 16px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.card-label {
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.card-icon {
-  font-size: 1.7rem;
-  line-height: 1.2;
-}
-
-.bar-track {
-  width: 10px;
-  height: 72px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-}
-
-.bar-fill {
-  width: 100%;
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--accent), #4c7dff);
-}
-
-.card-temp {
-  font-size: 1.05rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* loading skeleton */
-
-.card.skeleton {
-  min-height: 205px;
-  position: relative;
-  overflow: hidden;
-}
-
-.card.skeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
-  animation: shimmer 1.4s infinite;
-}
-
-@keyframes shimmer {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-/* ---------- meta / errors ---------- */
-
-.weather-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--faint);
-  font-size: 0.8rem;
-}
-
-.weather-error {
-  color: #ff9b9b;
-  background: rgba(255, 107, 107, 0.08);
-  border: 1px solid rgba(255, 107, 107, 0.25);
-  border-radius: 12px;
-  padding: 10px 14px;
-  font-size: 0.9rem;
-}
-
-/* ---------- responsive ---------- */
-
-@media (max-width: 960px) {
-  main {
-    grid-template-columns: 1fr;
-  }
-
-  .panel {
-    padding: 28px 22px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card.skeleton::after {
-    animation: none;
-  }
-}

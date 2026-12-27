@@ -9,36 +9,9 @@
 </head>
 <body>
   <main>
-    <!-- Analog clock -->
-    <section class="panel clock-panel" aria-label="Clock">
+    <!-- Analog clock with per-hour weather dial -->
+    <section class="clock-panel" aria-label="Clock">
       <div id="clock"></div>
-      <div class="digital">
-        <div id="digital-time">--:--:--</div>
-        <div id="digital-date">&nbsp;</div>
-      </div>
-    </section>
-
-    <!-- Temperature -->
-    <section class="panel weather-panel" aria-label="Temperature">
-      <div class="weather-current">
-        <div id="temp-now" class="temp-now">--</div>
-        <div id="weather-desc" class="weather-desc">Loading…</div>
-      </div>
-
-      <h2 class="forecast-title">Next 3 hours</h2>
-
-      <div id="forecast" class="forecast">
-        <div class="card skeleton"></div>
-        <div class="card skeleton"></div>
-        <div class="card skeleton"></div>
-      </div>
-
-      <div class="weather-meta">
-        <span id="weather-tz"></span>
-        <span id="weather-updated"></span>
-      </div>
-
-      <div id="weather-error" class="weather-error" hidden></div>
     </section>
   </main>
 
