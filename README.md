@@ -9,6 +9,8 @@ no backend:
   placed right next to the corresponding hour on the clock face
 - **Moon at night** — clear / partly-cloudy hours after sunset (real
   sunrise/sunset from Open-Meteo, not a fixed hour guess) show 🌙
+- **Internet radio** — click a station label below the time to stream it
+  (editable list: Хоризонт, Епархийски глас, Дарик); click again to stop
 
 Weather comes from [Open-Meteo](https://open-meteo.com) — free, no API key.
 The browser asks the **Geolocation API** for its position (falling back to
@@ -57,6 +59,7 @@ Edit the `CONFIG` object at the top of `app.js`:
 | `lat`/`lon`  | `42.6977` / `23.3219`      | Fallback location (Sofia)            |
 | `tempUnit`   | `"celsius"`                | `"celsius"` or `"fahrenheit"`        |
 | `cacheTtlMs` | `600000` (10 min)          | How long cached weather is reused    |
+| `stations`   | Хоризонт, Еп. глас, Дарик  | Editable internet-radio list (`label` + stream `url`) |
 
 ## Weather data
 
@@ -93,3 +96,9 @@ timezone=auto
 - Dial entries are built from Open-Meteo's local hourly timeline starting at
   the top of the current hour — no client-timezone math involved.
 - SVG paint order puts the weather dial above the hands.
+- Radio streams play through a hidden `<audio>` element; clicking a station is
+  the user gesture that satisfies the browser's autoplay policy. All streams
+  must be **https** (the page is served over https). If a station has an
+  expired/bad TLS certificate the browser blocks it — open its stream URL once
+  in a tab, accept the certificate, then reload (applies today to
+  Епархийски глас on some networks).

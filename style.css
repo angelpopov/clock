@@ -139,6 +139,31 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- radio stations ---------- */
+
+.stations .station {
+  cursor: pointer;
+}
+
+.station-hit {
+  fill: transparent;
+}
+
+.station-label {
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  fill: var(--muted);
+}
+
+.station:hover .station-label {
+  fill: var(--text);
+}
+
+.station.active .station-label {
+  fill: var(--second);
+}
+
 /* ---------- small screens ----------
    The face shrinks with the viewport, so when it gets small we thicken the
    strokes and enlarge the dial text (viewBox units) to keep it legible. */
@@ -174,6 +199,10 @@ main {
 
   .clock-time {
     font-size: 24px;
+  }
+
+  .station-label {
+    font-size: 10px;
   }
 }
 

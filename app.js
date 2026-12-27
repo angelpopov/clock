@@ -7,6 +7,7 @@
  *   - current temperature above the center
  *   - weather icon + temperature for each hour around the face
  *   - clear/partly-cloudy hours show a moon at night (real sunrise/sunset)
+ *   - internet radio: click a station label under the time to stream it
  *
  * Data comes straight from Open-Meteo (free, no key). The browser asks the
  * Geolocation API for its position and caches the response in localStorage
@@ -27,6 +28,22 @@ const CONFIG = {
   tempUnit: "celsius",
   // Refetch Open-Meteo at most every 10 minutes
   cacheTtlMs: 10 * 60 * 1000,
+
+  // Internet radio stations streamed from the browser. Edit freely — add,
+  // remove or reorder; the labels on the face follow this list.
+  // (Епархийски глас has an expired TLS cert on some networks — if it won't
+  //  play, open its URL once in a tab, accept the cert, then reload.)
+  stations: [
+    {
+      label: "Хоризонт",
+      url: "https://play.global.audio/testb.aac?dist=RADIOPLAY",
+    },
+    {
+      label: "Еп. глас",
+      url: "https://radio.mitropolia-sofia.org:7610/stream",
+    },
+    { label: "Дарик", url: "https://a12.asurahosting.com/listen/darik_radio/radio.mp3?station=darik-radio" },
+  ],
 };
 
 const API_BASE = "https://api.open-meteo.com/v1/forecast";
@@ -234,6 +251,67 @@ async function initWeather() {
   }
 }
 
+// ---------- radio ----------
+
+/**
+ * Click a station label to stream it (the click satisfies the browser's
+ * autoplay policy); click the active one again to stop. The labels are built
+ * from CONFIG.stations, so editing that list is all it takes to change
+ * stations. The active one is marked with ▶.
+ */
+function initRadio() {
+  const audio = $("radio-audio");
+  const group = document.querySelector(".stations");
+  if (!audio || !group || CONFIG.stations.length === 0) return;
+
+  const nodes = [...group.querySelectorAll(".station")];
+  let current = -1;
+
+  function render() {
+    nodes.forEach((g, i) => {
+      const active = i === current;
+      g.classList.toggle("active", active);
+      g.querySelector(".station-label").textContent =
+        (active ? "▶ " : "") + CONFIG.stations[i].label;
+    });
+  }
+
+  function stop() {
+    current = -1;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load(); // release the connection and buffer
+    render();
+  }
+
+  function play(i) {
+    if (i === current) {
+      stop();
+      return;
+    }
+    current = i;
+    render();
+    audio.src = CONFIG.stations[i].url;
+    audio.play().catch(() => {
+      if (current === i) stop(); // e.g. expired TLS cert, CORS, codec
+    });
+  }
+
+  audio.addEventListener("error", () => {
+    if (current !== -1) stop();
+  });
+
+  nodes.forEach((g, i) => {
+    g.addEventListener("click", () => play(i));
+    g.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        play(i);
+      }
+    });
+  });
+}
+
 // ---------- clock ----------
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -324,6 +402,40 @@ function buildClock() {
     })
   );
 
+  // radio station labels below the time — click to stream, click again to stop
+  const stationGroup = svgEl("g", { class: "stations" });
+  const nStations = CONFIG.stations.length;
+  CONFIG.stations.forEach((st, i) => {
+    const x = C + (i - (nStations - 1) / 2) * 44;
+    const g = svgEl("g", {
+      class: "station",
+      role: "button",
+      tabindex: 0,
+      "aria-label": `Stream ${st.label}`,
+    });
+    g.appendChild(
+      svgEl("rect", {
+        x: x - 20,
+        y: 130,
+        width: 40,
+        height: 16,
+        rx: 8,
+        class: "station-hit",
+      })
+    );
+    const label = svgEl("text", {
+      x,
+      y: 138,
+      class: "station-label",
+      "text-anchor": "middle",
+      "dominant-baseline": "central",
+    });
+    label.textContent = st.label;
+    g.appendChild(label);
+    stationGroup.appendChild(g);
+  });
+  svg.appendChild(stationGroup);
+
   // hands
   const hourHand = makeHand(46, 3, "hand hand-hour");
   const minuteHand = makeHand(66, 2, "hand hand-minute");
@@ -401,4 +513,5 @@ function renderDial(entries) {
 // ---------- boot ----------
 
 buildClock();
+initRadio();
 initWeather();
