@@ -53,7 +53,7 @@ PORT=8080 LAT=43.2141 LON=27.9147 TEMP_UNIT=celsius node server.js   # Varna
     { "label": "11:00", "temperature": 6.4, "weatherCode": 1 }
   ],
   "dial": [
-    { "label": "09:00", "temperature": 3.5, "weatherCode": 3 },
+    { "label": "09:00", "temperature": 3.5, "weatherCode": 3, "night": false },
     "... 12 entries, one per hour position on the analog face ..."
   ],
   "fetchedAt": "2026-12-27T07:16:00.000Z"

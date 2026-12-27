@@ -56,6 +56,7 @@ function buildForecastUrl() {
   url.searchParams.set("longitude", LON);
   url.searchParams.set("current", "temperature_2m,weather_code");
   url.searchParams.set("hourly", "temperature_2m,weather_code");
+  url.searchParams.set("daily", "sunrise,sunset");
   url.searchParams.set("forecast_hours", "24");
   url.searchParams.set("timezone", "auto");
   url.searchParams.set("temperature_unit", TEMP_UNIT);
@@ -73,11 +74,20 @@ function transformResponse(raw) {
   let start = times.findIndex((t) => t >= currentHourKey);
   if (start === -1) start = 0;
 
-  const toEntry = (i) => ({
-    label: times[i].slice(11, 16), // "08:00"
-    temperature: temps[i],
-    weatherCode: codes[i],
-  });
+  const dayTimes = raw.daily?.time ?? [];
+  const sunrises = raw.daily?.sunrise ?? [];
+  const sunsets = raw.daily?.sunset ?? [];
+
+  const toEntry = (i) => {
+    const t = times[i]; // "2026-12-27T09:00" (local, same shape as sunrise/sunset)
+    const day = dayTimes.indexOf(t.slice(0, 10));
+    return {
+      label: t.slice(11, 16), // "08:00"
+      temperature: temps[i],
+      weatherCode: codes[i],
+      night: day !== -1 && (t < sunrises[day] || t >= sunsets[day]),
+    };
+  };
 
   const entries = (count) => {
     const out = [];

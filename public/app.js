@@ -40,6 +40,13 @@ function describeCode(code) {
   return WEATHER_CODES[code] || ["🌡️", ""];
 }
 
+// Sun-based icons (clear 0, mainly clear 1, partly cloudy 2) show a moon
+// after sunset / before sunrise.
+function dialIcon(entry) {
+  const sunCodes = entry.weatherCode === 0 || entry.weatherCode === 1 || entry.weatherCode === 2;
+  return entry.night && sunCodes ? "🌙" : describeCode(entry.weatherCode)[0];
+}
+
 function fmtTemp(t) {
   if (t == null || !Number.isFinite(t)) return "--";
   const v = Math.round(t * 10) / 10;
@@ -76,55 +83,78 @@ function buildClock(container) {
     "aria-label": "Analog clock",
   });
 
-  svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 97, class: "clock-face" }));
-  svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 91, class: "clock-inner-ring" }));
+  // face fills the whole viewBox so the square clock is edge-to-edge
+  // (r=99 with stroke-width 2 bleeds 1 unit past the viewBox on each side)
+  svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 99, class: "clock-face" }));
+  svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 94, class: "clock-inner-ring" }));
 
-  // tick marks: 60 small, every 5th major
+  // markers: every 5th is a major bar, the other 48 are dots — inner ring,
+  // leaving the outer band to the weather dial
   for (let i = 0; i < 60; i++) {
     const major = i % 5 === 0;
     const angle = (i * 6 * Math.PI) / 180;
-    const r1 = major ? 78 : 86;
-    svg.appendChild(
-      svgEl("line", {
-        x1: (C + r1 * Math.sin(angle)).toFixed(2),
-        y1: (C - r1 * Math.cos(angle)).toFixed(2),
-        x2: (C + 92 * Math.sin(angle)).toFixed(2),
-        y2: (C - 92 * Math.cos(angle)).toFixed(2),
-        class: major ? "tick tick-major" : "tick",
-      })
-    );
+    if (major) {
+      svg.appendChild(
+        svgEl("line", {
+          x1: (C + 56 * Math.sin(angle)).toFixed(2),
+          y1: (C - 56 * Math.cos(angle)).toFixed(2),
+          x2: (C + 65 * Math.sin(angle)).toFixed(2),
+          y2: (C - 65 * Math.cos(angle)).toFixed(2),
+          class: "tick tick-major",
+        })
+      );
+    } else {
+      svg.appendChild(
+        svgEl("circle", {
+          cx: (C + 60.5 * Math.sin(angle)).toFixed(2),
+          cy: (C - 60.5 * Math.cos(angle)).toFixed(2),
+          r: 1.7,
+          class: "tick-dot",
+        })
+      );
+    }
   }
 
-  // container for the per-hour weather labels (filled in by renderDial)
-  svg.appendChild(svgEl("g", { class: "dial" }));
+  // current temperature, just above the center (updated by renderWeather)
+  svg.appendChild(
+    svgEl("text", {
+      id: "clock-temp",
+      x: C,
+      y: 80,
+      class: "clock-temp",
+      "text-anchor": "middle",
+      "dominant-baseline": "central",
+    })
+  );
 
   // digital time window on the face (updated by renderDigital)
   svg.appendChild(
     svgEl("text", {
       id: "clock-time",
       x: C,
-      y: 130,
+      y: 120,
       class: "clock-time",
       "text-anchor": "middle",
       "dominant-baseline": "central",
     })
   );
 
-  const hourHand = makeHand(46, 6, "hand hand-hour");
-  const minuteHand = makeHand(66, 4, "hand hand-minute");
-  const secondHand = makeHand(74, 1.6, "hand hand-second", 18);
+  const hourHand = makeHand(46, 3, "hand hand-hour");
+  const minuteHand = makeHand(66, 2, "hand hand-minute");
+  const secondHand = makeHand(74, 0.8, "hand hand-second", 18);
 
-  // hands are appended last so they render on top of the dial labels
   svg.append(hourHand, minuteHand, secondHand);
   svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 4.5, class: "clock-cap" }));
+
+  // dial is appended last so the weather labels render on top of the hands
+  svg.appendChild(svgEl("g", { class: "dial" }));
 
   container.appendChild(svg);
   return { hour: hourHand, minute: minuteHand, second: secondHand };
 }
 
 function renderDigital(now) {
-  $("clock-time").textContent =
-    `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  $("clock-time").textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
 function startClock() {
@@ -154,13 +184,15 @@ function startClock() {
 // ---------- weather ----------
 
 function renderWeather(data) {
+  const unit = data.unit || "°C";
+  $("clock-temp").textContent = `${fmtTemp(data.current?.temperature)}${unit}`;
   renderDial(data.dial || []);
 }
 
 // ---------- dial: weather next to each hour on the analog face ----------
 
-const DIAL_ICON_R = 67; // icon ring, just inside the hour ticks
-const DIAL_TEMP_R = 54; // temperature ring, closer to the center
+const DIAL_ICON_R = 88; // icon ring, near the rim
+const DIAL_TEMP_R = 73; // temperature ring, just inside the icons
 
 function renderDial(entries) {
   const g = document.querySelector("svg .dial");
@@ -173,7 +205,7 @@ function renderDial(entries) {
     const hour = parseInt(e.label, 10) % 12; // "09:00" → 9
     if (!Number.isFinite(hour)) continue;
     const angle = (hour * 30 * Math.PI) / 180;
-    const [icon] = describeCode(e.weatherCode);
+    const icon = dialIcon(e);
 
     const iconText = svgEl("text", {
       x: (C + DIAL_ICON_R * Math.sin(angle)).toFixed(2),

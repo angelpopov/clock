@@ -25,6 +25,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  user-select: none;
 }
 
 main,
@@ -75,14 +77,18 @@ main {
   stroke-width: 3;
 }
 
+.tick-dot {
+  fill: #4a5065;
+}
+
 /* per-hour weather labels on the dial */
 
 .dial-icon {
-  font-size: 11px;
+  font-size: 15px;
 }
 
 .dial-temp {
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 600;
   fill: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -114,14 +120,61 @@ main {
   stroke-width: 2;
 }
 
+/* current temperature above the center */
+
+.clock-temp {
+  font-size: 23px;
+  font-weight: 700;
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 /* digital time window on the clock face */
 
 .clock-time {
-  font-size: 19px;
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: 0.05em;
   fill: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- small screens ----------
+   The face shrinks with the viewport, so when it gets small we thicken the
+   strokes and enlarge the dial text (viewBox units) to keep it legible. */
+
+@media (max-width: 600px), (max-height: 600px) {
+  .tick-major {
+    stroke-width: 4.2;
+  }
+
+  .hand-hour {
+    stroke-width: 4;
+  }
+
+  .hand-minute {
+    stroke-width: 2.75;
+  }
+
+  .hand-second {
+    stroke-width: 1.1;
+  }
+
+  .dial-icon {
+    font-size: 17px;
+  }
+
+  .dial-temp {
+    font-size: 12.5px;
+  }
+
+  .clock-temp {
+    font-size: 25px;
+  }
+
+  .clock-time {
+    font-size: 24px;
+  }
 }
 
 
