@@ -534,9 +534,9 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const C = 100; // center of the 200x200 viewBox
 const DIAL_ICON_R = 88; // icon ring, near the rim
 const DIAL_TEMP_DY = 7; // the temp rides this far above its hour's icon
-const TICK_IN = 79; // major-bar ring, inner edge — pushed out half an hour hand (46/2)
-const TICK_OUT = 88; // major-bar ring, outer edge
-const TICK_DOT_R = 83.5; // minute dots, midway along the bars
+const TICK_IN = 68; // major-bar ring, inner edge — half an hour hand out from
+const TICK_OUT = 77; // the old 56, trimmed after visual review (was 79)
+const TICK_DOT_R = 72.5; // minute dots, midway along the bars
 
 function svgEl(tag, attrs) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -570,8 +570,8 @@ function buildClock() {
   svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 99, class: "clock-face" }));
   svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 94, class: "clock-inner-ring" }));
 
-  // markers: every 5th is a major bar, the other 48 are dots — the ring sits
-  // half an hour hand's length out, tucking under the dial's temp/icon labels
+  // markers: every 5th is a major bar, the other 48 are dots — ring between
+  // the hands and the dial's temp/icon labels
   for (let i = 0; i < 60; i++) {
     const major = i % 5 === 0;
     const angle = (i * 6 * Math.PI) / 180;
