@@ -529,7 +529,7 @@ function initRadio() {
 const SVG_NS = "http://www.w3.org/2000/svg";
 const C = 100; // center of the 200x200 viewBox
 const DIAL_ICON_R = 88; // icon ring, near the rim
-const DIAL_TEMP_R = 73; // temperature ring, just inside the icons
+const DIAL_TEMP_DY = 7; // the temp rides this far above its hour's icon
 
 function svgEl(tag, attrs) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -590,7 +590,8 @@ function buildClock() {
     }
   }
 
-  // current temperature, just above the center (updated by renderWeather)
+  // current temperature (renderWeather fills the text; renderDial moves it
+  // above the current hour's weather icon — y=80 is the no-weather fallback)
   svg.appendChild(
     svgEl("text", {
       id: "clock-temp",
@@ -676,15 +677,23 @@ function renderDial(entries) {
     iconText.textContent = icon;
 
     const tempText = svgEl("text", {
-      x: (C + DIAL_TEMP_R * Math.sin(angle)).toFixed(2),
-      y: (C - DIAL_TEMP_R * Math.cos(angle)).toFixed(2),
-      class: hour === currentHour ? "dial-temp dial-current" : "dial-temp",
+      x: (C + DIAL_ICON_R * Math.sin(angle)).toFixed(2),
+      y: (C - DIAL_ICON_R * Math.cos(angle) - DIAL_TEMP_DY).toFixed(2),
+      class: hour === currentHour % 12 ? "dial-temp dial-current" : "dial-temp",
       "text-anchor": "middle",
       "dominant-baseline": "central",
     });
     tempText.textContent = `${fmtTemp(e.temperature)}°`;
 
     g.append(iconText, tempText);
+  }
+
+  // pin the current temperature above the current hour's weather icon
+  const tempEl = $("clock-temp");
+  if (tempEl) {
+    const angle = (currentHour % 12) * (Math.PI / 6);
+    tempEl.setAttribute("x", (C + DIAL_ICON_R * Math.sin(angle)).toFixed(2));
+    tempEl.setAttribute("y", (C - DIAL_ICON_R * Math.cos(angle) - DIAL_TEMP_DY).toFixed(2));
   }
 }
 
