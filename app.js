@@ -590,8 +590,8 @@ function buildClock() {
     }
   }
 
-  // current temperature (renderWeather fills the text; renderDial moves it
-  // above the current hour's weather icon — y=80 is the no-weather fallback)
+  // current temperature above the center (renderWeather fills the text;
+  // y=80 mirrors the digital time 20 units below center)
   svg.appendChild(
     svgEl("text", {
       id: "clock-temp",
@@ -686,14 +686,6 @@ function renderDial(entries) {
     tempText.textContent = `${fmtTemp(e.temperature)}°`;
 
     g.append(iconText, tempText);
-  }
-
-  // pin the current temperature above the current hour's weather icon
-  const tempEl = $("clock-temp");
-  if (tempEl) {
-    const angle = (currentHour % 12) * (Math.PI / 6);
-    tempEl.setAttribute("x", (C + DIAL_ICON_R * Math.sin(angle)).toFixed(2));
-    tempEl.setAttribute("y", (C - DIAL_ICON_R * Math.cos(angle) - DIAL_TEMP_DY).toFixed(2));
   }
 }
 
