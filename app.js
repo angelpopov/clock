@@ -30,17 +30,16 @@ const CONFIG = {
   cacheTtlMs: 10 * 60 * 1000,
 
   // Internet radio stations streamed from the browser. Edit freely — add,
-  // remove or reorder; the labels on the face follow this list.
-  // (Епархийски глас has an expired TLS cert on some networks — if it won't
-  //  play, open its URL once in a tab, accept the cert, then reload.)
+  // remove or reorder; the labels on the face follow this list (stacked on
+  // the right side of the face).
   stations: [
     {
       label: "Хоризонт",
       url: "https://play.global.audio/testb.aac?dist=RADIOPLAY",
     },
     {
-      label: "Еп. глас",
-      url: "https://radio.mitropolia-sofia.org:7610/stream",
+      label: "Зорана",
+      url: "https://radio.jump.bg/proxy/radio12/stream",
     },
     { label: "Дарик", url: "https://a12.asurahosting.com/listen/darik_radio/radio.mp3?station=darik-radio" },
   ],
@@ -402,11 +401,13 @@ function buildClock() {
     })
   );
 
-  // radio station labels below the time — click to stream, click again to stop
+  // radio station labels stacked on the right side of the face — click to
+  // stream, click again to stop
   const stationGroup = svgEl("g", { class: "stations" });
   const nStations = CONFIG.stations.length;
   CONFIG.stations.forEach((st, i) => {
-    const x = C + (i - (nStations - 1) / 2) * 44;
+    const x = 146;
+    const y = C + (i - (nStations - 1) / 2) * 14;
     const g = svgEl("g", {
       class: "station",
       role: "button",
@@ -415,17 +416,17 @@ function buildClock() {
     });
     g.appendChild(
       svgEl("rect", {
-        x: x - 20,
-        y: 130,
-        width: 40,
-        height: 16,
-        rx: 8,
+        x: x - 24,
+        y: y - 7,
+        width: 48,
+        height: 14,
+        rx: 7,
         class: "station-hit",
       })
     );
     const label = svgEl("text", {
       x,
-      y: 138,
+      y,
       class: "station-label",
       "text-anchor": "middle",
       "dominant-baseline": "central",

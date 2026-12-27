@@ -84,7 +84,7 @@ main {
 /* per-hour weather labels on the dial */
 
 .dial-icon {
-  font-size: 15px;
+  font-size: 7.5px;
 }
 
 .dial-temp {
@@ -186,7 +186,7 @@ main {
   }
 
   .dial-icon {
-    font-size: 17px;
+    font-size: 8.5px;
   }
 
   .dial-temp {
