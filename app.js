@@ -7,7 +7,8 @@
  *   - current temperature above the center
  *   - weather icon + temperature for each hour around the face
  *   - clear/partly-cloudy hours show a moon at night (real sunrise/sunset)
- *   - internet radio: station buttons to the right of the face
+ *   - internet radio: station buttons to the right of the face, with a
+ *     YAMNet speech/music badge (🗣/🎵) on CORS-clean stations
  *
  * Data comes straight from Open-Meteo (free, no key). The browser asks the
  * Geolocation API for its position and caches the response in localStorage
@@ -31,17 +32,26 @@ const CONFIG = {
 
   // Internet radio stations streamed from the browser. Edit freely — add,
   // remove or reorder; the labels on the face follow this list (stacked on
-  // the right side of the face).
+  // the right side of the face). `cors: true` marks streams that send
+  // Access-Control-Allow-Origin: those play through an analyzed element
+  // (Web Audio) and get a 🗣/🎵 speech/music badge; without CORS headers
+  // the graph would output silence, so such stations play plainly, no badge.
   stations: [
     {
       label: "Хоризонт",
       url: "https://play.global.audio/testb.aac?dist=RADIOPLAY",
+      cors: true,
     },
     {
       label: "Зорана",
       url: "https://radio.jump.bg/proxy/radio12/stream",
+      cors: false, // no ACAO headers on the stream — plays, no badge
     },
-    { label: "Дарик", url: "https://a12.asurahosting.com/listen/darik_radio/radio.mp3?station=darik-radio" },
+    {
+      label: "Дарик",
+      url: "https://a12.asurahosting.com/listen/darik_radio/radio.mp3?station=darik-radio",
+      cors: true,
+    },
   ],
 };
 
@@ -256,13 +266,20 @@ async function initWeather() {
  * Build the station buttons from CONFIG.stations and wire playback: click
  * one to stream it (the click satisfies the browser's autoplay policy),
  * click the active one again to stop. The active station is marked with ▶.
+ *
+ * CORS-clean stations play through #radio-scope, which Web Audio taps for
+ * the YAMNet speech/music detector (classifier.js); its badge appears next
+ * to the ▶ — "· …" while the model loads, then 🗣 or 🎵. Stations with
+ * `cors: false` play through the plain #radio-audio element, no badge.
  */
 function initRadio() {
-  const audio = $("radio-audio");
+  const plain = $("radio-audio");
+  const scope = $("radio-scope");
   const panel = $("stations");
-  if (!audio || !panel || CONFIG.stations.length === 0) return;
+  if (!plain || !scope || !panel || CONFIG.stations.length === 0) return;
 
   let current = -1;
+  let kind = null; // badge: null = pending, "" = model failed, else "🗣"/"🎵"
 
   const buttons = CONFIG.stations.map((st, i) => {
     const b = document.createElement("button");
@@ -274,19 +291,34 @@ function initRadio() {
     return b;
   });
 
+  function labelText(i) {
+    const st = CONFIG.stations[i];
+    if (i !== current) return st.label;
+    let text = `▶ ${st.label}`;
+    if (st.cors) text += kind === null ? " · …" : kind ? ` · ${kind}` : "";
+    return text;
+  }
+
   function render() {
     buttons.forEach((b, i) => {
-      const active = i === current;
-      b.classList.toggle("active", active);
-      b.textContent = (active ? "▶ " : "") + CONFIG.stations[i].label;
+      b.classList.toggle("active", i === current);
+      b.textContent = labelText(i);
     });
+  }
+
+  /** Pause an element and release its connection/buffer. */
+  function halt(el) {
+    el.pause();
+    el.removeAttribute("src");
+    el.load();
   }
 
   function stop() {
     current = -1;
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load(); // release the connection and buffer
+    kind = null;
+    window.RadioAnalyzer?.stop();
+    halt(plain);
+    halt(scope);
     render();
   }
 
@@ -296,16 +328,34 @@ function initRadio() {
       return;
     }
     current = i;
+    kind = null;
     render();
-    audio.src = CONFIG.stations[i].url;
-    audio.play().catch(() => {
-      if (current === i) stop(); // e.g. expired TLS cert, CORS, codec
-    });
+    const st = CONFIG.stations[i];
+    if (st.cors && window.RadioAnalyzer) {
+      halt(plain);
+      scope.src = st.url;
+      scope.play().catch(() => {
+        if (current === i) stop(); // e.g. expired TLS cert, CORS, codec
+      });
+      window.RadioAnalyzer.start(scope, (k) => {
+        kind = k;
+        render();
+      });
+    } else {
+      halt(scope);
+      plain.src = st.url;
+      plain.play().catch(() => {
+        if (current === i) stop();
+      });
+      window.RadioAnalyzer?.stop();
+    }
   }
 
-  audio.addEventListener("error", () => {
-    if (current !== -1) stop();
-  });
+  for (const el of [plain, scope]) {
+    el.addEventListener("error", () => {
+      if (current !== -1) stop();
+    });
+  }
 
   render();
 }

@@ -1,7 +1,7 @@
 # Clock — analog time + temperature
 
-A tiny **static** web page — `index.html`, `style.css`, `app.js`, no build step,
-no backend:
+A tiny **static** web page — `index.html`, `style.css`, `app.js`,
+`classifier.js`, no build step, no backend:
 
 - **Analog clock** (browser local time, smooth second hand) with a digital readout
 - **Current temperature** above the center of the face
@@ -11,6 +11,8 @@ no backend:
   sunrise/sunset from Open-Meteo, not a fixed hour guess) show 🌙
 - **Internet radio** — station buttons to the right of the clock face; click
   to stream (editable list: Хоризонт, Зорана, Дарик), click again to stop
+- **Speech/music detection** — while a CORS-friendly station plays, YAMNet
+  listens and a badge appears next to the ▶: `▶ Дарик · 🗣` or `· 🎵`
 
 Weather comes from [Open-Meteo](https://open-meteo.com) — free, no API key.
 The browser asks the **Geolocation API** for its position (falling back to
@@ -59,7 +61,7 @@ Edit the `CONFIG` object at the top of `app.js`:
 | `lat`/`lon`  | `42.6977` / `23.3219`      | Fallback location (Sofia)            |
 | `tempUnit`   | `"celsius"`                | `"celsius"` or `"fahrenheit"`        |
 | `cacheTtlMs` | `600000` (10 min)          | How long cached weather is reused    |
-| `stations`   | Хоризонт, Зорана, Дарик    | Editable internet-radio list (`label` + stream `url`) |
+| `stations`   | Хоризонт, Зорана, Дарик    | Editable internet-radio list (`label`, stream `url`, `cors` flag — see below) |
 
 ## Weather data
 
@@ -101,3 +103,33 @@ timezone=auto
   must be **https** (the page is served over https). If a station has an
   expired/bad TLS certificate the browser blocks it — open its stream URL once
   in a tab, accept the certificate, then reload.
+
+## Speech/music badge
+
+`classifier.js` runs [YAMNet](https://github.com/tensorflow/models/blob/master/research/audioset/yamnet.md)
+(521 AudioSet classes) via [MediaPipe Tasks Audio](https://www.npmjs.com/package/@mediapipe/tasks-audio)
+in the browser:
+
+1. The stream of a `cors: true` station plays through `#radio-scope`
+   (`crossorigin="anonymous"`), which is tapped by Web Audio
+   (`MediaElementSource → ScriptProcessor → destination`) into a 10 s ring buffer.
+2. Every 2.5 s the last ~3.8 s are classified; the speech-family vs
+   music-family class scores are compared with hysteresis
+   (speech share ≥ 0.6 → 🗣, ≤ 0.4 → 🎵, in between keep the previous verdict).
+3. The badge renders next to the active station: `· …` while the model loads,
+   then `· 🗣` / `· 🎵`.
+
+The library (~23 MB wasm) and model (~4 MB) load lazily from CDN on the first
+CORS-station play and are browser-cached afterwards.
+
+**Why the `cors` flag:** a cross-origin media element without
+`Access-Control-Allow-Origin` headers is *tainted* — routed through Web Audio
+it outputs silence. Stations without CORS headers (Зорана's stream, currently)
+must play through the plain `#radio-audio` element instead, so they get no
+badge. Check a stream with:
+
+```sh
+curl -sI -H "Origin: https://example.com" "<stream url>" | grep -i access-control
+```
+
+and set `cors: true` in `CONFIG.stations` when the header comes back.
