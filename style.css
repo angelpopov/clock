@@ -120,7 +120,7 @@ main {
 /* current temperature above the center */
 
 .clock-temp {
-  font-size: 23px;
+  font-size: 5.75px;
   font-weight: 700;
   fill: var(--text);
   font-variant-numeric: tabular-nums;
@@ -241,7 +241,7 @@ main {
   }
 
   .clock-temp {
-    font-size: 25px;
+    font-size: 6.25px;
   }
 
   .clock-time {
