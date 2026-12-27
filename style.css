@@ -211,6 +211,19 @@ main {
   background: rgba(255, 107, 107, 0.14);
 }
 
+/* expired-cert fallback link (under the mode row, hidden unless needed) */
+.cert-hint {
+  margin: 0;
+  max-width: 30ch;
+  font-size: clamp(11px, 1.7vmin, 15px);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.cert-hint a {
+  color: var(--second);
+}
+
 /* ---------- small screens ----------
    The face shrinks with the viewport, so when it gets small we thicken the
    strokes and enlarge the dial text (viewBox units) to keep it legible. */

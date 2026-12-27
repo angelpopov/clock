@@ -22,6 +22,15 @@
         <button type="button" class="mode" data-mode="off" aria-label="Stop" title="Stop">■</button>
         <button type="button" class="mode" data-mode="news" aria-label="News at every hour" title="News at every hour">📰</button>
       </div>
+      <!-- Shown when a station's play() rejects on an expired TLS cert and
+           the popup opened the stream page was blocked: Chrome only accepts
+           a cert bypass through the interstitial, which a media element
+           can't trigger — open the stream page once, allow it, play again -->
+      <p id="cert-hint" class="cert-hint" hidden>
+        Certificate rejected —
+        <a id="cert-hint-link" target="_blank" rel="noopener">open the stream page</a>
+        and allow it, then press ▶ again.
+      </p>
     </nav>
   </main>
 
