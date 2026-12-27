@@ -11,9 +11,8 @@ A tiny **static** web page — `index.html`, `style.css`, `app.js`,
   sunrise/sunset from Open-Meteo, not a fixed hour guess) show 🌙
 - **Internet radio** — a station list with on / off / news mode buttons to
   the right of the clock face (editable list: Хоризонт, Зорана, Дарик,
-  Епархийски глас, bTV, Nova News, BBC);
-  always exactly one station selected. Епархийски глас needs a per-session
-  cert click-through (expired TLS cert — see Gotchas below)
+  Епархийски глас, bTV, Nova News, BBC, Радио 1);
+  always exactly one station selected
 - **Speech/music detection** — while a CORS-friendly station plays, YAMNet
   listens and a badge appears next to the ▶: `▶ Дарик · 🗣` or `· 🎵`
 - **News mode** — 📰 plays the selected station from 10 s before every hour
@@ -112,7 +111,9 @@ timezone=auto
   expired/bad TLS certificate the browser blocks it — a link appears under the
   mode row: open it, accept the certificate, press ▶ again. (Chrome only
   accepts cert exceptions through the page interstitial; the automatic
-  `window.open` from the rejection handler gets popup-blocked.)
+  `window.open` from the rejection handler gets popup-blocked.) Епархийски
+  глас goes through the jump.bg proxy for exactly this reason — the origin
+  (`radio.mitropolia-sofia.org:7610`) has an expired cert.
 
 ## Speech/music badge
 

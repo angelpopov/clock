@@ -58,11 +58,10 @@ const CONFIG = {
     },
     {
       label: "Епархийски глас",
-      url: "https://radio.mitropolia-sofia.org:7610/stream",
-      cors: false, // 320 kbps MP3, no ACAO headers; gotcha: the stream's TLS
-      // cert is expired — Chrome refuses the media load, play() rejects, and
-      // certBypass() opens the URL once so the user can allow the exception
-      // (then the station plays until the next browser session)
+      url: "https://radio.jump.bg:2199/proxy/sofiamitropoly/live",
+      cors: false, // 320 kbps MP3, no ACAO headers. Served by the jump.bg
+      // proxy with a valid cert — the origin (radio.mitropolia-sofia.org:7610)
+      // has an expired one, so the proxy is the reliable URL
     },
     {
       label: "bTV",
@@ -79,6 +78,12 @@ const CONFIG = {
       label: "BBC",
       url: "https://stream.live.vc.bbcmedia.co.uk/bbc_world_service",
       cors: true, // World Service, 56 kbps MP3, ACAO: *
+    },
+    {
+      label: "Радио 1",
+      url: "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_1AAC_H.aac?dist=WEBSITEBG",
+      cors: true, // 302s to 20043.live.streamtheworld.com (https); ACAO echoes
+      // the page origin; AAC 128 kbps
     },
     // DW (Deutsche Welle): public, but HLS-only — dwamdstream102.akamaized.net
     // serves an avc1+mp4a master playlist, and a plain <audio> element can't
@@ -455,15 +460,16 @@ function initRadio() {
   const certHintLink = $("cert-hint-link");
   const certAsked = new Set(); // stations already offered a bypass this session
 
-  /** A rejected play() is usually the expired-cert case (Епархийски глас):
-   *  Chrome only accepts a cert exception through the interstitial, which a
-   *  media element can't trigger — open the stream URL in a tab so the user
-   *  can click through it; the exception then covers the media load too.
-   *  No fetch probe to confirm: a no-cors fetch can't see the per-origin
-   *  cert exception (navigation and media can), so it lies after the first
-   *  click-through. window.open from this promise chain has lost user
-   *  activation (headless-verified: BLOCKED), so the hint — shown on every
-   *  rejection — is the reliable path: one click on its link opens the page. */
+  /** A rejected play() is usually a TLS cert problem (Епархийски глас used
+   *  to be exactly that before moving to the jump.bg proxy): Chrome only
+   *  accepts a cert exception through the interstitial, which a media element
+   *  can't trigger — open the stream URL in a tab so the user can click
+   *  through it; the exception then covers the media load too. No fetch probe
+   *  to confirm: a no-cors fetch can't see the per-origin cert exception
+   *  (navigation and media can), so it lies after the first click-through.
+   *  window.open from this promise chain has lost user activation
+   *  (headless-verified: BLOCKED), so the hint — shown on every rejection —
+   *  is the reliable path: one click on its link opens the page. */
   function certBypass(st, i) {
     if (certAsked.has(i)) return;
     certAsked.add(i);
