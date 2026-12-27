@@ -33,9 +33,9 @@ body {
 
 main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 28px;
-  width: min(1020px, 100%);
+  width: min(1200px, 100%);
 }
 
 .panel {
@@ -55,7 +55,7 @@ main {
 /* ---------- analog clock ---------- */
 
 .analog-clock {
-  width: min(100%, 360px);
+  width: min(100%, 520px);
   height: auto;
   display: block;
 }
@@ -80,6 +80,23 @@ main {
 .tick-major {
   stroke: #767e96;
   stroke-width: 3;
+}
+
+/* per-hour weather labels on the dial */
+
+.dial-icon {
+  font-size: 11px;
+}
+
+.dial-temp {
+  font-size: 8px;
+  font-weight: 600;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dial-temp.dial-current {
+  fill: var(--text);
 }
 
 .hand {
@@ -109,7 +126,7 @@ main {
 }
 
 #digital-time {
-  font-size: 2rem;
+  font-size: 2.4rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
@@ -118,7 +135,7 @@ main {
 #digital-date {
   color: var(--muted);
   margin-top: 4px;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
 }
 
 /* ---------- temperature ---------- */
@@ -186,6 +203,11 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+.card-icon {
+  font-size: 1.7rem;
+  line-height: 1.2;
+}
+
 .bar-track {
   width: 10px;
   height: 72px;
@@ -211,7 +233,7 @@ main {
 /* loading skeleton */
 
 .card.skeleton {
-  min-height: 158px;
+  min-height: 205px;
   position: relative;
   overflow: hidden;
 }
@@ -254,7 +276,7 @@ main {
 
 /* ---------- responsive ---------- */
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   main {
     grid-template-columns: 1fr;
   }

@@ -95,10 +95,14 @@ function buildClock(container) {
     );
   }
 
+  // container for the per-hour weather labels (filled in by renderDial)
+  svg.appendChild(svgEl("g", { class: "dial" }));
+
   const hourHand = makeHand(46, 6, "hand hand-hour");
   const minuteHand = makeHand(66, 4, "hand hand-minute");
   const secondHand = makeHand(74, 1.6, "hand hand-second", 18);
 
+  // hands are appended last so they render on top of the dial labels
   svg.append(hourHand, minuteHand, secondHand);
   svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 4.5, class: "clock-cap" }));
 
@@ -168,6 +172,12 @@ function renderWeather(data) {
     labelEl.className = "card-label";
     labelEl.textContent = f.label;
 
+    const [icon, desc] = describeCode(f.weatherCode);
+    const iconEl = document.createElement("div");
+    iconEl.className = "card-icon";
+    iconEl.textContent = icon;
+    iconEl.title = desc;
+
     const track = document.createElement("div");
     track.className = "bar-track";
     const fill = document.createElement("div");
@@ -180,14 +190,56 @@ function renderWeather(data) {
     tempEl.className = "card-temp";
     tempEl.textContent = `${fmtTemp(f.temperature)}${unit}`;
 
-    card.append(labelEl, track, tempEl);
+    card.append(labelEl, iconEl, track, tempEl);
     container.appendChild(card);
   }
+
+  renderDial(data.dial || []);
 
   $("weather-tz").textContent = data.location?.timezone || "";
   $("weather-updated").textContent = data.fetchedAt
     ? `Updated ${new Date(data.fetchedAt).toLocaleTimeString()}`
     : "";
+}
+
+// ---------- dial: weather next to each hour on the analog face ----------
+
+const DIAL_ICON_R = 67; // icon ring, just inside the hour ticks
+const DIAL_TEMP_R = 54; // temperature ring, closer to the center
+
+function renderDial(entries) {
+  const g = document.querySelector("svg .dial");
+  if (!g) return;
+  g.textContent = "";
+
+  const currentHour = new Date().getHours();
+
+  for (const e of entries) {
+    const hour = parseInt(e.label, 10) % 12; // "09:00" → 9
+    if (!Number.isFinite(hour)) continue;
+    const angle = (hour * 30 * Math.PI) / 180;
+    const [icon] = describeCode(e.weatherCode);
+
+    const iconText = svgEl("text", {
+      x: (C + DIAL_ICON_R * Math.sin(angle)).toFixed(2),
+      y: (C - DIAL_ICON_R * Math.cos(angle)).toFixed(2),
+      class: "dial-icon",
+      "text-anchor": "middle",
+      "dominant-baseline": "central",
+    });
+    iconText.textContent = icon;
+
+    const tempText = svgEl("text", {
+      x: (C + DIAL_TEMP_R * Math.sin(angle)).toFixed(2),
+      y: (C - DIAL_TEMP_R * Math.cos(angle)).toFixed(2),
+      class: hour === currentHour ? "dial-temp dial-current" : "dial-temp",
+      "text-anchor": "middle",
+      "dominant-baseline": "central",
+    });
+    tempText.textContent = `${fmtTemp(e.temperature)}°`;
+
+    g.append(iconText, tempText);
+  }
 }
 
 async function loadWeather() {

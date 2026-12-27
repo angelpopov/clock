@@ -55,7 +55,7 @@ function buildForecastUrl() {
   url.searchParams.set("latitude", LAT);
   url.searchParams.set("longitude", LON);
   url.searchParams.set("current", "temperature_2m,weather_code");
-  url.searchParams.set("hourly", "temperature_2m");
+  url.searchParams.set("hourly", "temperature_2m,weather_code");
   url.searchParams.set("forecast_hours", "24");
   url.searchParams.set("timezone", "auto");
   url.searchParams.set("temperature_unit", TEMP_UNIT);
@@ -66,16 +66,24 @@ function buildForecastUrl() {
 function transformResponse(raw) {
   const times = raw.hourly?.time ?? [];
   const temps = raw.hourly?.temperature_2m ?? [];
+  const codes = raw.hourly?.weather_code ?? [];
 
   // Start at the current hour so the forecast covers the hours ahead.
   const currentHourKey = (raw.current?.time ?? "").slice(0, 13) + ":00";
   let start = times.findIndex((t) => t >= currentHourKey);
   if (start === -1) start = 0;
 
-  const forecast = times.slice(start, start + 3).map((t, i) => ({
-    label: t.slice(11, 16), // "08:00"
-    temperature: temps[start + i],
-  }));
+  const toEntry = (i) => ({
+    label: times[i].slice(11, 16), // "08:00"
+    temperature: temps[i],
+    weatherCode: codes[i],
+  });
+
+  const entries = (count) => {
+    const out = [];
+    for (let i = start; i < start + count && i < times.length; i++) out.push(toEntry(i));
+    return out;
+  };
 
   return {
     location: {
@@ -89,7 +97,8 @@ function transformResponse(raw) {
       temperature: raw.current?.temperature_2m,
       weatherCode: raw.current?.weather_code,
     },
-    forecast,
+    forecast: entries(3), // cards under the current temperature
+    dial: entries(12),    // one label per hour position on the analog face
     fetchedAt: new Date().toISOString(),
   };
 }
