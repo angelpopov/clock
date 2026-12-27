@@ -54,6 +54,34 @@ const CONFIG = {
       url: "https://a12.asurahosting.com/listen/darik_radio/radio.mp3?station=darik-radio",
       cors: true,
     },
+    {
+      label: "Епархийски глас",
+      url: "https://radio.mitropolia-sofia.org:7610/stream",
+      cors: false, // 320 kbps MP3, no ACAO headers; gotcha: the stream's TLS
+      // cert is expired — Chrome refuses the media load (play() rejects, the
+      // button silently reverts to unplayed) until the user opens the URL
+      // once in a tab and clicks through the warning, per browser session
+    },
+    {
+      label: "bTV",
+      url: "https://cdn.btv.bg/radio/btv-radio.mp3",
+      cors: false, // 128 kbps MP3, no ACAO headers
+    },
+    {
+      label: "Nova News",
+      url: "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_NOVANEWSAAC_H.aac",
+      cors: true, // 302s to 29083.live.streamtheworld.com (https); ACAO echoes
+      // the page origin; AAC 128 kbps
+    },
+    {
+      label: "BBC",
+      url: "https://stream.live.vc.bbcmedia.co.uk/bbc_world_service",
+      cors: true, // World Service, 56 kbps MP3, ACAO: *
+    },
+    // DW (Deutsche Welle): public, but HLS-only — dwamdstream102.akamaized.net
+    // serves an avc1+mp4a master playlist, and a plain <audio> element can't
+    // play HLS in Chrome without hls.js/MSE. Re-add if a direct AAC/MP3
+    // stream ever appears.
   ],
 };
 

@@ -10,7 +10,8 @@ A tiny **static** web page — `index.html`, `style.css`, `app.js`,
 - **Moon at night** — clear / partly-cloudy hours after sunset (real
   sunrise/sunset from Open-Meteo, not a fixed hour guess) show 🌙
 - **Internet radio** — a station list with on / off / news mode buttons to
-  the right of the clock face (editable list: Хоризонт, Зорана, Дарик);
+  the right of the clock face (editable list: Хоризонт, Зорана, Дарик,
+  Епархийски глас, bTV, Nova News, BBC);
   always exactly one station selected
 - **Speech/music detection** — while a CORS-friendly station plays, YAMNet
   listens and a badge appears next to the ▶: `▶ Дарик · 🗣` or `· 🎵`
@@ -64,7 +65,7 @@ Edit the `CONFIG` object at the top of `app.js`:
 | `lat`/`lon`  | `42.6977` / `23.3219`      | Fallback location (Sofia)            |
 | `tempUnit`   | `"celsius"`                | `"celsius"` or `"fahrenheit"`        |
 | `cacheTtlMs` | `600000` (10 min)          | How long cached weather is reused    |
-| `stations`   | Хоризонт, Зорана, Дарик    | Editable internet-radio list (`label`, stream `url`, `cors` flag — see below) |
+| `stations`   | 7 stations, see `app.js`  | Editable internet-radio list (`label`, stream `url`, `cors` flag — see below) |
 
 ## Weather data
 
@@ -140,8 +141,8 @@ and the dots reappear if playback stalls mid-stream.
 
 **Why the `cors` flag:** a cross-origin media element without
 `Access-Control-Allow-Origin` headers is *tainted* — routed through Web Audio
-it outputs silence. Stations without CORS headers (Зорана's stream, currently)
-must play through the plain `#radio-audio` element instead, so they get no
+it outputs silence. Stations without CORS headers (Зорана, Епархийски глас,
+bTV) must play through the plain `#radio-audio` element instead, so they get no
 badge. Check a stream with:
 
 ```sh

@@ -37,6 +37,13 @@ node --check app.js && node --check classifier.js
   `curl -sI -H "Origin: https://example.com" "<stream url>" | grep -i access-control`.
 - Zorana's stream takes ~5–10 s before audio starts; the active button shows
   `· …` from `playing`/`waiting` events meanwhile. Don't "fix" the delay.
+- Епархийски глас (radio.mitropolia-sofia.org:7610) has an **expired TLS
+  cert**: Chrome refuses the media load (`play()` rejects, button silently
+  reverts). Verified playing with `--ignore-certificate-errors`. Real users
+  must open the stream URL once in a tab and click through the warning, per
+  browser session.
+- DW is deliberately **not** in the list: HLS-only (`dwamdstream102.akamaized.net`,
+  avc1+mp4a master playlist) — a plain `<audio>` can't play HLS without hls.js.
 - **News mode**: `📰` arms a scheduler that fires at `HH:59:50` (model
   pre-warmed via `preload()`), plays the selected station, waits for the
   first `🗣` verdict (news started — jingles can't end the session), then
