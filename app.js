@@ -534,6 +534,9 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const C = 100; // center of the 200x200 viewBox
 const DIAL_ICON_R = 88; // icon ring, near the rim
 const DIAL_TEMP_DY = 7; // the temp rides this far above its hour's icon
+const TICK_IN = 79; // major-bar ring, inner edge — pushed out half an hour hand (46/2)
+const TICK_OUT = 88; // major-bar ring, outer edge
+const TICK_DOT_R = 83.5; // minute dots, midway along the bars
 
 function svgEl(tag, attrs) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -567,26 +570,26 @@ function buildClock() {
   svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 99, class: "clock-face" }));
   svg.appendChild(svgEl("circle", { cx: C, cy: C, r: 94, class: "clock-inner-ring" }));
 
-  // markers: every 5th is a major bar, the other 48 are dots — inner ring,
-  // leaving the outer band to the weather dial
+  // markers: every 5th is a major bar, the other 48 are dots — the ring sits
+  // half an hour hand's length out, tucking under the dial's temp/icon labels
   for (let i = 0; i < 60; i++) {
     const major = i % 5 === 0;
     const angle = (i * 6 * Math.PI) / 180;
     if (major) {
       svg.appendChild(
         svgEl("line", {
-          x1: (C + 56 * Math.sin(angle)).toFixed(2),
-          y1: (C - 56 * Math.cos(angle)).toFixed(2),
-          x2: (C + 65 * Math.sin(angle)).toFixed(2),
-          y2: (C - 65 * Math.cos(angle)).toFixed(2),
+          x1: (C + TICK_IN * Math.sin(angle)).toFixed(2),
+          y1: (C - TICK_IN * Math.cos(angle)).toFixed(2),
+          x2: (C + TICK_OUT * Math.sin(angle)).toFixed(2),
+          y2: (C - TICK_OUT * Math.cos(angle)).toFixed(2),
           class: "tick tick-major",
         })
       );
     } else {
       svg.appendChild(
         svgEl("circle", {
-          cx: (C + 60.5 * Math.sin(angle)).toFixed(2),
-          cy: (C - 60.5 * Math.cos(angle)).toFixed(2),
+          cx: (C + TICK_DOT_R * Math.sin(angle)).toFixed(2),
+          cy: (C - TICK_DOT_R * Math.cos(angle)).toFixed(2),
           r: 1.7,
           class: "tick-dot",
         })
