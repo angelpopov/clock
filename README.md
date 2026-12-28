@@ -11,12 +11,13 @@ A tiny **static** web page — `index.html`, `style.css`, `app.js`,
   sunrise/sunset from Open-Meteo, not a fixed hour guess) show 🌙
 - **Internet radio** — a station list with on / off / news mode buttons to
   the right of the clock face (editable list: Хоризонт, Зорана, Дарик,
-  Епархийски глас, bTV, Nova News, BBC, Радио 1);
+  Епархийски глас, bTV, Nova News, BBC, Радио 1, Радио Фокус);
   always exactly one station selected
 - **Speech/music detection** — while a CORS-friendly station plays, YAMNet
   listens and a badge appears next to the ▶: `▶ Дарик · 🗣` or `· 🎵`
 - **News mode** — 📰 plays the selected station from 10 s before every hour
-  and follows the speech, stopping when the news ends
+  and follows the speech, stopping when the news ends (a big intro jingle
+  gets up to 90 s after the fire before non-speech counts against it)
 
 Weather comes from [Open-Meteo](https://open-meteo.com) — free, no API key.
 The browser asks the **Geolocation API** for its position (falling back to
@@ -167,12 +168,14 @@ Three buttons under the station list:
   one is playing the stream switches to the new selection.
 - **■ off** — stops everything and cancels any scheduled news.
 - **📰 news** — arms the hourly session: plays at `HH:59:50` and waits for
-  the first 🗣 (the news starting — an intro jingle can't end anything),
-  then follows the speech and stops after 5 consecutive non-speech windows
-  (silence counts as non-speech). Stations without CORS have no detector, so
-  they play a fixed grace window to `HH:05` instead. Sessions are capped at
-  10 minutes and re-arm for the next hour; the model is pre-warmed when news
-  is armed, so the hour fires with no load stall.
+  the first 🗣 (the news starting — an intro jingle can't end anything); a
+  big intro jingle gets up to 90 s after the fire (80 s past the top)
+  before non-speech counts against the session. Then it follows the speech
+  and stops after 5 consecutive non-speech windows (silence counts as
+  non-speech). Stations without CORS have no detector, so they play a fixed
+  grace window to `HH:05` instead. Sessions are capped at 10 minutes and
+  re-arm for the next hour; the model is pre-warmed when news is armed, so
+  the hour fires with no load stall.
 
 Mode/selection state is session-local — a reload resets to mode off and the
 first station selected.
