@@ -318,7 +318,8 @@ async function initWeather() {
 
 // ---------- radio ----------
 
-const NEWS_MAX_MS = 10 * 60_000; // safety cap per news session (CORS stations)
+const NEWS_NO_SPEECH_MS = 2 * 60_000; // waiting for the first 🗣: no news, stop
+const NEWS_MAX_MS = 40 * 60_000; // cap once speech has started (CORS stations)
 const NEWS_GRACE_MS = 5 * 60_000; // fixed window for stations w/o detection
 // Non-speech windows after the first 🗣 before the session stops. Boundary
 // windows tolerate ~40% speech, so a 6 s jingle can still produce 3
@@ -343,16 +344,17 @@ const NEWS_JINGLE_GRACE_MS = 90_000;
  *               📰 arms the news scheduler.
  *
  * News mode plays at HH:59:50 (model pre-warmed on arm). CORS-clean
- * stations first wait for speech — the 🗣 verdict is the news starting, so
- * an intro jingle or a silent lead-in can't end the session — and for the
+ * stations wait for the first 🗣 — the verdict is the news starting, so an
+ * intro jingle or a silent lead-in can't end the session — and for the
  * first NEWS_JINGLE_GRACE_MS after firing non-speech can't stop the session
- * either, so a big intro jingle plays out in full. Then they follow the
- * speech and stop after 5 consecutive non-speech windows (silence included,
- * the analyzer's nonSpeechStreak). Stations without CORS have no detector,
- * so they get a fixed grace window to HH:05 instead. Every session is
- * capped at 10 minutes; after each session the scheduler re-arms for the
- * next hour. State is session-local — a reload resets to mode off, first
- * station.
+ * either, so a big intro jingle plays out in full. No speech within
+ * NEWS_NO_SPEECH_MS (2 min) ends the session: there is no news to follow.
+ * Once speech starts, the session cap stretches to NEWS_MAX_MS (40 min) and
+ * the session stops after 5 consecutive non-speech windows (silence
+ * included, the analyzer's nonSpeechStreak). Stations without CORS have no
+ * detector, so they get a fixed grace window to HH:05 instead. After each
+ * session the scheduler re-arms for the next hour. State is session-local —
+ * a reload resets to mode off, first station.
  *
  * The badge renders next to the ▶ — "· …" while the model loads or the
  * stream connects, then 🗣/🎵. Stations with `cors: false` play through the
@@ -381,7 +383,7 @@ function initRadio() {
   // news scheduler state
   let newsTimer = null; // timeout until the next HH:59:50 fire
   let newsWatch = null; // interval id while a news session plays
-  let newsDeadline = 0; // session end: HH:05 grace (plain) or 10-min cap
+  let newsDeadline = 0; // HH:05 grace (plain), 2-min wait, or 40-min cap
   let newsSpeaking = false; // 🗣 heard once — now follow the speech, not wait for it
   let newsJingleUntil = 0; // before this, non-speech can't end the session (big intro jingle)
 
@@ -562,7 +564,9 @@ function initRadio() {
     startStation(selected);
     const st = CONFIG.stations[selected];
     if (st.cors) {
-      newsDeadline = now + NEWS_MAX_MS; // safety cap; speech end stops sooner
+      // waiting for the first 🗣: no news to follow after 2 min — a latch in
+      // newsTick stretches this deadline to the 40-min cap
+      newsDeadline = now + NEWS_NO_SPEECH_MS;
       newsJingleUntil = now + NEWS_JINGLE_GRACE_MS; // big intro jingle allowed
     } else {
       // no detector on the plain path — fixed grace window to HH:05
@@ -591,6 +595,7 @@ function initRadio() {
             endNewsSession();
         } else if (dbg.kind === "🗣") {
           newsSpeaking = true; // news started; from here the streak decides
+          newsDeadline = now + NEWS_MAX_MS; // speech found — stretch cap to 40 min
         }
       }
     }

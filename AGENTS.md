@@ -56,15 +56,17 @@ node --check app.js && node --check classifier.js
   pre-warmed via `preload()`), plays the selected station, waits for the
   first `🗣` verdict (news started — jingles can't end the session), then
   polls `debug().nonSpeechStreak >= 5` every 2 s and stops when the speech
-  ends. Non-speech can't end a CORS-station session before
-  `NEWS_JINGLE_GRACE_MS` (90 s) after the fire, so a big intro jingle
-  plays out in full — speech from the programme before the hour would
-  otherwise arm the stop counter and the jingle would kill the session
-  mid-intro. `cors: false` stations (no detector) get a fixed grace window
-  to `HH:05`; 10-min cap either way. Re-arms after every session; state is
-  session-local. Set `window.__newsTargetMs` (before arming) to force the
-  next fire time — a one-shot headless selftest hook (consumed on read, so
-  the re-arm after a session goes back to the normal hour).
+  ends. No `🗣` within `NEWS_NO_SPEECH_MS` (2 min) of the fire stops the
+  session — nothing to follow; once speech latches, the cap stretches to
+  `NEWS_MAX_MS` (40 min). Non-speech can't end a CORS-station session
+  before `NEWS_JINGLE_GRACE_MS` (90 s) after the fire, so a big intro
+  jingle plays out in full — speech from the programme before the hour
+  would otherwise arm the stop counter and the jingle would kill the
+  session mid-intro. `cors: false` stations (no detector) get a fixed grace
+  window to `HH:05`. Re-arms after every session; state is session-local.
+  Set `window.__newsTargetMs` (before arming) to force the next fire
+  time — a one-shot headless selftest hook (consumed on read, so the
+  re-arm after a session goes back to the normal hour).
 
 ## Headless testing
 
